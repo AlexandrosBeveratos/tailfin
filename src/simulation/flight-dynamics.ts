@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { createAircraftRig } from '@/aircraft/aircraft-rig';
 import { createCameraRig } from '@/camera/camera-rig';
-import { CRUISE_ALTITUDE_METERS } from '@/config/constants';
+import { CAMERA_SHOTS, CRUISE_ALTITUDE_METERS } from '@/config/constants';
 import { DEFAULT_AIRCRAFT, FLEET, supportsCamera } from '@/config/fleet.catalog';
 import type {
   AircraftId,
@@ -43,10 +43,20 @@ export interface ExtendedFlightDynamicsHandle extends FlightDynamicsHandle {
   applyOriginShift(shiftX: number, shiftZ: number): void;
   getView(): FlightView;
   getMotion(): Readonly<MotionPose>;
+  getGear(): number;
   releaseControls(): void;
 }
 
-const NEUTRAL = { rollAxis: 0, rudderAxis: 0, throttleAxis: 0, level: false } as const;
+const GEAR_TRANSIT_SECONDS = 4;
+const GAMEPAD_LOOK_PIXELS_PER_SECOND = 320;
+
+const NEUTRAL = {
+  rollAxis: 0,
+  pitchAxis: 0,
+  rudderAxis: 0,
+  throttleAxis: 0,
+  level: false,
+} as const;
 
 export function createFlightDynamics(
   options: CreateFlightDynamicsOptions,
@@ -80,6 +90,8 @@ export function createFlightDynamics(
     : 'chase';
   let controlled = true;
   let disposed = false;
+  let gearDown = true;
+  let gearActual = 1;
 
   const aircraftPosition = new THREE.Vector3();
   const aircraftVelocity = new THREE.Vector3();
@@ -142,6 +154,14 @@ export function createFlightDynamics(
     onCameraModeChange?.(mode);
   }
 
+  function cycleCameraMode(): void {
+    const shots = CAMERA_SHOTS.filter(({ mode }) => supportsCamera(aircraft, mode));
+    if (!shots.length) return;
+    const index = shots.findIndex(({ mode }) => mode === cameraMode);
+    const next = shots[(index + 1) % shots.length];
+    if (next) setCameraMode(next.mode);
+  }
+
   function setAutopilot(enabled: boolean): void {
     if (model.autopilot === enabled) return;
     model.setAutopilot(enabled);
@@ -154,6 +174,11 @@ export function createFlightDynamics(
     if (previous !== model.flapsTarget) onFlapsChange?.(model.flapsTarget);
   }
 
+  function toggleGear(): void {
+    if (!FLEET[aircraft].retractableGear) return;
+    gearDown = !gearDown;
+  }
+
   function attachAircraft(root: THREE.Object3D, id: AircraftId): void {
     // Validate the new solver before rebinding the scene, then commit both together.
     const next = aircraft === id ? model : makeModel(FLEET[id].motion, environment, model);
@@ -161,6 +186,8 @@ export function createFlightDynamics(
     if (aircraft !== id) {
       aircraft = id;
       model = next;
+      gearDown = true;
+      gearActual = 1;
       inputBindings.clear();
       if (!supportsCamera(id, cameraMode)) setCameraMode('chase');
       else cameraRig.onCameraModeChanged(cameraMode, FLEET[id].camera);
@@ -177,6 +204,9 @@ export function createFlightDynamics(
     onSelectCameraMode: setCameraMode,
     onToggleAutopilot: () => setAutopilot(!model.autopilot),
     onCycleFlaps: () => setFlaps(model.flapsTarget < 0.25 ? 0.5 : model.flapsTarget < 0.75 ? 1 : 0),
+    onToggleGear: toggleGear,
+    hasRetractableGear: () => FLEET[aircraft].retractableGear,
+    onCycleCameraMode: cycleCameraMode,
     onPointerDrag: (dx, dy) => cameraRig.applyPointerDrag(cameraMode, dx, dy),
     onWheelZoom: (deltaY) => cameraRig.applyWheelZoom(cameraMode, deltaY),
   });
@@ -184,6 +214,14 @@ export function createFlightDynamics(
   function update(input: FlightDynamicsUpdateInput): FlightTelemetry {
     const dt = flightTimeStep(input.dt);
     const { elapsed, camera, weather, inCloud } = input;
+    const gearTarget = FLEET[aircraft].retractableGear && !gearDown ? 0 : 1;
+    if (dt > 0 && gearActual !== gearTarget) {
+      const gearStep = dt / GEAR_TRANSIT_SECONDS;
+      gearActual =
+        gearTarget > gearActual
+          ? Math.min(gearTarget, gearActual + gearStep)
+          : Math.max(gearTarget, gearActual - gearStep);
+    }
     controlled = input.controlled ?? true;
     const piloted = isControlled();
     if (piloted) {
@@ -198,7 +236,17 @@ export function createFlightDynamics(
       inputBindings.clear();
       model.setAutopilot(true);
     }
-    const controls = piloted ? readManualFlightAxes(inputBindings.sampleKeys(dt)) : NEUTRAL;
+    const gamepad = inputBindings.sampleGamepad();
+    const controls = piloted
+      ? readManualFlightAxes(inputBindings.sampleKeys(dt), gamepad)
+      : NEUTRAL;
+    if (piloted && (gamepad.lookX !== 0 || gamepad.lookY !== 0)) {
+      cameraRig.applyPointerDrag(
+        cameraMode,
+        gamepad.lookX * GAMEPAD_LOOK_PIXELS_PER_SECOND * dt,
+        gamepad.lookY * GAMEPAD_LOOK_PIXELS_PER_SECOND * dt,
+      );
+    }
     const previousLoad = model.telemetry.gLoad;
     model.step({
       dt,
@@ -223,6 +271,7 @@ export function createFlightDynamics(
       aileronDeflection: model.aileron,
       elevatorDeflection: model.elevator,
       rudderDeflection: model.rudder,
+      gearActual,
     });
     if (piloted)
       cameraRig.update({
@@ -266,6 +315,7 @@ export function createFlightDynamics(
     getView: () => cameraRig.getView(cameraMode, aircraftPosition),
     getTelemetry: () => model.telemetry,
     getMotion: () => model.pose,
+    getGear: () => gearActual,
     releaseControls: inputBindings.clear,
     update,
     reset: () => {
@@ -273,6 +323,8 @@ export function createFlightDynamics(
       setRegion(initialRegion);
       setAutopilot(initialAutopilot);
       setCameraMode(initialCameraMode);
+      gearDown = true;
+      gearActual = 1;
     },
     dispose: () => {
       if (disposed) return;

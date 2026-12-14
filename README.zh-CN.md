@@ -55,7 +55,10 @@ pnpm dev
 
 轻点 <kbd>A</kbd> 或 <kbd>D</kbd> 接管飞机并微调方向，长按增大坡度，松开后机翼自动回平。如果想保持坡度，在**飞行**里关闭**自动回平**。按 <kbd>L</kbd> 随时改平。
 
-- **飞机**　<kbd>W</kbd> / <kbd>S</kbd> 调节油门，<kbd>Q</kbd> / <kbd>E</kbd> 控制方向舵，<kbd>G</kbd> 调整襟翼，<kbd>P</kbd> 切换自动驾驶，<kbd>R</kbd> 重置。
+按住 <kbd>W</kbd> / <kbd>S</kbd> 或 <kbd>↑</kbd> / <kbd>↓</kbd> 控制机头俯仰，飞机沿机头方向飞行；开启**自动回平**时松开后恢复水平飞行，关闭时保持当前姿态。
+
+- **飞机**　<kbd>W</kbd> / <kbd>S</kbd> 或 <kbd>↑</kbd> / <kbd>↓</kbd> 俯仰，<kbd>=</kbd> / <kbd>-</kbd> 调节油门，<kbd>Q</kbd> / <kbd>E</kbd> 控制方向舵，<kbd>G</kbd> 收放起落架（A350-1000）或调整襟翼（其他机型），<kbd>X</kbd> 调整襟翼，<kbd>P</kbd> 切换自动驾驶，<kbd>R</kbd> 重置。
+- **手柄**　左摇杆控制俯仰（已反转）和滚转，右摇杆环顾四周，<kbd>LB</kbd> / <kbd>RB</kbd> 或十字键控制偏航，<kbd>LT</kbd> / <kbd>RT</kbd> 控制油门，<kbd>A</kbd> 切换自动驾驶，<kbd>B</kbd> 调整襟翼，<kbd>X</kbd> 收放起落架或调整襟翼，<kbd>Y</kbd> 切换视角。
 - **机位**　<kbd>1</kbd>–<kbd>5</kbd> 切换机内外视角，<kbd>6</kbd> 地标特写，<kbd>7</kbd> 地标跟拍。拖动鼠标环顾四周，用滚轮缩放。
 - **环境**　<kbd>M</kbd> 切换天气，<kbd>T</kbd> 切换时段。在**天气与时间**里还可以减弱闪电亮度。
 - **声音**　点击或按键后即可听到引擎声。按 <kbd>B</kbd> 切换电台，收听音乐或在线节目。

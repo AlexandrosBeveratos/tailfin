@@ -55,7 +55,10 @@ In **Aircraft → Livery studio**, rotate the aircraft, choose a paint scheme an
 
 Tap <kbd>A</kbd> or <kbd>D</kbd> to steer. Hold to bank and release to level the wings. To hold a bank after releasing the key, turn off **Auto-level** in **Flight**. Press <kbd>L</kbd> to roll out.
 
-- **Aircraft** · <kbd>W</kbd> / <kbd>S</kbd> throttle, <kbd>Q</kbd> / <kbd>E</kbd> rudder, <kbd>G</kbd> flaps, <kbd>P</kbd> autopilot, <kbd>R</kbd> reset.
+Hold <kbd>W</kbd> / <kbd>S</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd> to pitch the nose up or down. The aircraft follows its nose; releasing returns to level flight when **Auto-level** is on, or holds the attitude when it is off.
+
+- **Aircraft** · <kbd>W</kbd> / <kbd>S</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd> pitch, <kbd>=</kbd> / <kbd>-</kbd> throttle, <kbd>Q</kbd> / <kbd>E</kbd> rudder, <kbd>G</kbd> landing gear (A350-1000) or flaps (other aircraft), <kbd>X</kbd> flaps, <kbd>P</kbd> autopilot, <kbd>R</kbd> reset.
+- **Controller** · Left stick pitches (inverted) and rolls, right stick looks around, <kbd>LB</kbd> / <kbd>RB</kbd> or D-pad yaws, <kbd>LT</kbd> / <kbd>RT</kbd> throttle, <kbd>A</kbd> autopilot, <kbd>B</kbd> flaps, <kbd>X</kbd> gear or flaps, <kbd>Y</kbd> camera.
 - **Camera** · <kbd>1</kbd>–<kbd>5</kbd> aircraft views, <kbd>6</kbd> landmark lens, <kbd>7</kbd> landmark chase. Drag to look around and scroll to zoom.
 - **Conditions** · <kbd>M</kbd> changes weather and <kbd>T</kbd> changes time. **Weather & time** lets you soften lightning flashes.
 - **Sound** · Click or press a key to hear the engines. Press <kbd>B</kbd> for music or a live station.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bindFlightInputListeners } from '@/simulation/flight-input';
+import { bindFlightInputListeners, readManualFlightAxes } from '@/simulation/flight-input';
 
 function controls() {
   class FocusTarget extends EventTarget {
@@ -61,6 +61,44 @@ afterEach(() => {
 });
 
 describe('flight input sampling', () => {
+  it('maps W/S and the arrow keys to pitch, with throttle on = and -', () => {
+    const keys = (...codes: string[]) => new Set(codes);
+    for (const code of ['ArrowUp', 'KeyW'])
+      expect(readManualFlightAxes(keys(code))).toMatchObject({
+        pitchAxis: 1,
+        throttleAxis: 0,
+      });
+    for (const code of ['ArrowDown', 'KeyS'])
+      expect(readManualFlightAxes(keys(code))).toMatchObject({
+        pitchAxis: -1,
+        throttleAxis: 0,
+      });
+    expect(readManualFlightAxes(keys('ArrowUp', 'KeyW')).pitchAxis).toBe(1);
+    expect(readManualFlightAxes(keys('ArrowUp', 'ArrowDown')).pitchAxis).toBe(0);
+    expect(readManualFlightAxes(keys('KeyW', 'KeyS')).pitchAxis).toBe(0);
+    expect(readManualFlightAxes(keys('Equal'))).toMatchObject({
+      pitchAxis: 0,
+      throttleAxis: 1,
+    });
+    expect(readManualFlightAxes(keys('Minus'))).toMatchObject({
+      pitchAxis: 0,
+      throttleAxis: -1,
+    });
+    expect(readManualFlightAxes(keys('KeyA', 'KeyD')).rollAxis).toBe(0);
+  });
+
+  it('merges analog gamepad axes with keyboard controls', () => {
+    const gamepad = { rollAxis: 0.5, pitchAxis: -0.75, rudderAxis: 0.25, throttleAxis: 0.4 };
+    expect(readManualFlightAxes(new Set(['KeyA']), gamepad)).toMatchObject({
+      level: false,
+      rollAxis: -0.5,
+      pitchAxis: -0.75,
+      rudderAxis: 0.25,
+      throttleAxis: 0.4,
+    });
+    expect(readManualFlightAxes(new Set(), gamepad)).toMatchObject(gamepad);
+  });
+
   it('releases queued controls and leaves keyboard, pointer and wheel to the new player', () => {
     const { input, key, actions, canvas, pointer, transferControl } = controls();
     key('keydown', 'KeyA');

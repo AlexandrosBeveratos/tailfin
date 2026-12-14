@@ -29,27 +29,32 @@ export interface OptionProps {
   params: FlightSettings;
   telemetry: FlightTelemetry;
 }
-const shortcuts = [
-  ['A D', 'keys.bank'],
-  ['L', 'keys.level'],
-  ['Q E', 'keys.rudder'],
-  ['W S', 'keys.throttle'],
-  ['P', 'flight.auto'],
-  ['G', 'flight.flaps'],
-  ['1 – 7', 'keys.views'],
-  ['M', 'sky.weather'],
-  ['T', 'sky.time'],
-  ['B', 'keys.radio'],
-  ['H', 'keys.hud'],
-  ['K', 'menu.photograph'],
-  ['⇧ K', 'hud.shutter'],
-  ['Space', 'keys.pause'],
-  ['F', 'keys.fullscreen'],
-  ['Esc', 'menu.title'],
-] as const;
-
 export function FlightOptions({ params: p, telemetry: f, handle: h }: OptionProps) {
   const { t, format } = useUi();
+  const shortcuts = [
+    ['A D', 'keys.bank'],
+    ['W S / ↑ ↓', 'keys.pitch'],
+    ['L', 'keys.level'],
+    ['Q E', 'keys.rudder'],
+    ['= -', 'keys.throttle'],
+    ['P', 'flight.auto'],
+    ...(FLEET[p.aircraft].retractableGear
+      ? ([
+          ['G', 'keys.gear'],
+          ['X', 'flight.flaps'],
+        ] as const)
+      : ([['G', 'flight.flaps']] as const)),
+    ['1 – 7', 'keys.views'],
+    ['M', 'sky.weather'],
+    ['T', 'sky.time'],
+    ['B', 'keys.radio'],
+    ['H', 'keys.hud'],
+    ['K', 'menu.photograph'],
+    ['⇧ K', 'hud.shutter'],
+    ['Space', 'keys.pause'],
+    ['F', 'keys.fullscreen'],
+    ['Esc', 'menu.title'],
+  ] as const;
   const [showKeys, setShowKeys] = useState(false);
   const shots = CAMERA_SHOTS.filter(({ mode }) => supportsCamera(p.aircraft, mode));
   const speeds = [0.25, 0.5, 1, 1.5, 2].map((id) => ({ id, label: format.number(id) + '×' }));

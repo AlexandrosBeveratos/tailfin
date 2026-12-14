@@ -1,7 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { createAircraftRig } from '@/aircraft/aircraft-rig';
+import {
+  createAirbusLandingGear,
+  LANDING_GEAR_NAMES,
+  LANDING_GEAR_RETRACT_RAD,
+} from '@/aircraft/models/a350/gear';
 import type { AircraftRigUpdateInput } from '@/aircraft/runtime';
+import { DisposableBag } from '@engine/core/disposable';
 
 const input: AircraftRigUpdateInput = {
   dt: 0.01,
@@ -14,6 +20,7 @@ const input: AircraftRigUpdateInput = {
   aileronDeflection: 0.4,
   elevatorDeflection: 0.2,
   rudderDeflection: -0.13,
+  gearActual: 1,
 };
 function part(name: string) {
   const node = new THREE.Group();
@@ -93,5 +100,30 @@ describe('visual aircraft rig', () => {
     rig.syncTransform(position, orientation);
     rig.updateArticulated(input);
     expect(external.position.length()).toBe(0);
+  });
+  it('builds and retracts the A350 landing gear', () => {
+    const bag = new DisposableBag();
+    const gear = createAirbusLandingGear(bag);
+    expect(gear.children).toHaveLength(3);
+    for (const name of Object.values(LANDING_GEAR_NAMES))
+      expect(gear.getObjectByName(name)).toBeDefined();
+
+    const rig = createAircraftRig();
+    rig.attach(gear, 'a350-1000');
+    rig.updateArticulated({ ...input, gearActual: 0 });
+    const nose = gear.getObjectByName(LANDING_GEAR_NAMES.nose)!;
+    const left = gear.getObjectByName(LANDING_GEAR_NAMES.left)!;
+    const right = gear.getObjectByName(LANDING_GEAR_NAMES.right)!;
+    expect(nose.rotation.x).toBeCloseTo(LANDING_GEAR_RETRACT_RAD);
+    expect(left.rotation.z).toBeCloseTo(LANDING_GEAR_RETRACT_RAD);
+    expect(right.rotation.z).toBeCloseTo(-LANDING_GEAR_RETRACT_RAD);
+    expect(nose.visible).toBe(false);
+    rig.updateArticulated({ ...input, gearActual: 1 });
+    expect(nose.rotation.x).toBeCloseTo(0);
+    expect(left.rotation.z).toBeCloseTo(0);
+    expect(right.rotation.z).toBeCloseTo(0);
+    expect(nose.visible).toBe(true);
+    rig.dispose();
+    bag.dispose();
   });
 });

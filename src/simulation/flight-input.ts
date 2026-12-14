@@ -1,30 +1,44 @@
 import { CAMERA_MODE_BY_SHOT } from '@/config/constants';
 import type { CameraMode } from '@/contracts';
+import { clamp } from './flight-atmosphere';
+import {
+  GAMEPAD_BUTTON,
+  type GamepadFlightAxes,
+  type GamepadState,
+  readGamepadState,
+} from './gamepad-input';
 import type { MotionControls } from './flight-model';
 
-export function readManualFlightAxes(keysDown: ReadonlySet<string>): MotionControls {
+export function readManualFlightAxes(
+  keysDown: ReadonlySet<string>,
+  gamepad?: GamepadFlightAxes | null,
+): MotionControls {
   const bankLeft = keysDown.has('KeyA') || keysDown.has('ArrowLeft');
   const bankRight = keysDown.has('KeyD') || keysDown.has('ArrowRight');
-  const speedUp =
-    keysDown.has('KeyW') ||
-    keysDown.has('ArrowUp') ||
-    keysDown.has('ShiftLeft') ||
-    keysDown.has('ShiftRight');
-  const speedDown =
-    keysDown.has('KeyS') ||
-    keysDown.has('ArrowDown') ||
-    keysDown.has('ControlLeft') ||
-    keysDown.has('ControlRight');
+  const pitchUp = keysDown.has('ArrowUp') || keysDown.has('KeyW');
+  const pitchDown = keysDown.has('ArrowDown') || keysDown.has('KeyS');
+  const speedUp = keysDown.has('Equal');
+  const speedDown = keysDown.has('Minus');
   return {
     level: keysDown.has('KeyL'),
-    rollAxis: (bankRight ? 1 : 0) - (bankLeft ? 1 : 0),
-    throttleAxis: (speedUp ? 1 : 0) - (speedDown ? 1 : 0),
-    rudderAxis: (keysDown.has('KeyE') ? 1 : 0) - (keysDown.has('KeyQ') ? 1 : 0),
+    rollAxis: clamp((bankRight ? 1 : 0) - (bankLeft ? 1 : 0) + (gamepad?.rollAxis ?? 0), -1, 1),
+    pitchAxis: clamp((pitchUp ? 1 : 0) - (pitchDown ? 1 : 0) + (gamepad?.pitchAxis ?? 0), -1, 1),
+    throttleAxis: clamp(
+      (speedUp ? 1 : 0) - (speedDown ? 1 : 0) + (gamepad?.throttleAxis ?? 0),
+      -1,
+      1,
+    ),
+    rudderAxis: clamp(
+      (keysDown.has('KeyE') ? 1 : 0) - (keysDown.has('KeyQ') ? 1 : 0) + (gamepad?.rudderAxis ?? 0),
+      -1,
+      1,
+    ),
   };
 }
 
 export interface FlightInputBindings {
   sampleKeys(dt: number): ReadonlySet<string>;
+  sampleGamepad(): GamepadState;
   clear(): void;
   dispose(): void;
 }
@@ -50,6 +64,9 @@ export function bindFlightInputListeners(params: {
   onSelectCameraMode: (mode: CameraMode) => void;
   onToggleAutopilot: () => void;
   onCycleFlaps: () => void;
+  onToggleGear?: () => void;
+  hasRetractableGear?: () => boolean;
+  onCycleCameraMode?: () => void;
   onPointerDrag: (dx: number, dy: number) => void;
   onWheelZoom: (deltaY: number) => void;
 }): FlightInputBindings {
@@ -61,6 +78,8 @@ export function bindFlightInputListeners(params: {
     onSelectCameraMode,
     onToggleAutopilot,
     onCycleFlaps,
+    onToggleGear,
+    onCycleCameraMode,
     onPointerDrag,
     onWheelZoom,
   } = params;
@@ -72,6 +91,16 @@ export function bindFlightInputListeners(params: {
   };
   const keysDown = new Set<string>();
   const pending = new Set<string>();
+  const NO_GAMEPAD_STATE: GamepadState = {
+    rollAxis: 0,
+    pitchAxis: 0,
+    rudderAxis: 0,
+    throttleAxis: 0,
+    lookX: 0,
+    lookY: 0,
+    pressed: [],
+  };
+  let previousGamepadButtons: readonly boolean[] = [];
 
   // A press and release can both arrive between two rendered frames.
   const sampleKeys = (dt: number): ReadonlySet<string> => {
@@ -84,6 +113,28 @@ export function bindFlightInputListeners(params: {
     const sampled = new Set([...keysDown, ...pending]);
     pending.clear();
     return sampled;
+  };
+
+  const sampleGamepad = (): GamepadState => {
+    const state = readGamepadState();
+    if (!state) {
+      previousGamepadButtons = [];
+      return NO_GAMEPAD_STATE;
+    }
+    const active = acceptsInput() && !isPaused();
+    if (active) {
+      const edge = (index: number) =>
+        state.pressed[index] === true && previousGamepadButtons[index] !== true;
+      if (edge(GAMEPAD_BUTTON.a)) onToggleAutopilot();
+      if (edge(GAMEPAD_BUTTON.b)) onCycleFlaps();
+      if (edge(GAMEPAD_BUTTON.x)) {
+        if (onToggleGear && (params.hasRetractableGear?.() ?? false)) onToggleGear();
+        else onCycleFlaps();
+      }
+      if (edge(GAMEPAD_BUTTON.y)) onCycleCameraMode?.();
+    }
+    previousGamepadButtons = state.pressed;
+    return active ? state : NO_GAMEPAD_STATE;
   };
   let activePointerId: number | null = null;
   let lastPointerX = 0;
@@ -119,6 +170,12 @@ export function bindFlightInputListeners(params: {
       code === 'ArrowRight' ||
       code === 'KeyQ' ||
       code === 'KeyE' ||
+      code === 'ArrowUp' ||
+      code === 'ArrowDown' ||
+      code === 'KeyW' ||
+      code === 'KeyS' ||
+      code === 'Equal' ||
+      code === 'Minus' ||
       code === 'KeyL'
     ) {
       if (isPaused()) return;
@@ -139,6 +196,12 @@ export function bindFlightInputListeners(params: {
     }
 
     if (code === 'KeyG') {
+      if (onToggleGear && (params.hasRetractableGear?.() ?? false)) onToggleGear();
+      else onCycleFlaps();
+      return;
+    }
+
+    if (code === 'KeyX') {
       onCycleFlaps();
     }
   };
@@ -161,6 +224,7 @@ export function bindFlightInputListeners(params: {
   const onWindowBlur = (): void => {
     keysDown.clear();
     pending.clear();
+    previousGamepadButtons = [];
     endDrag();
   };
 
@@ -211,6 +275,7 @@ export function bindFlightInputListeners(params: {
 
   return {
     sampleKeys,
+    sampleGamepad,
     clear: onWindowBlur,
     dispose: () => {
       onWindowBlur();

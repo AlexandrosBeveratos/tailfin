@@ -39,6 +39,8 @@ export interface MotionSpawn {
 
 export interface MotionControls {
   readonly rollAxis: number;
+  /** +1 climbs, -1 descends, 0 holds the current altitude. */
+  readonly pitchAxis: number;
   readonly rudderAxis: number;
   readonly throttleAxis: number;
   readonly level: boolean;

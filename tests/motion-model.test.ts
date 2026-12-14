@@ -13,6 +13,7 @@ const neutral: MotionStep = {
   turnResponse: 'standard',
   autoLevel: true,
   rollAxis: 0,
+  pitchAxis: 0,
   rudderAxis: 0,
   throttleAxis: 0,
   level: false,
@@ -126,6 +127,65 @@ describe('numerical flight model', () => {
       expect(model.pose).toEqual(pose);
       expect(model.telemetry.tourWaypointIndex).toBe(index);
     }
+  });
+
+  it('smoothly pitches to climb and descend and holds attitude when auto-level is off', () => {
+    const model = createFlightModel(testProfile, environment);
+    model.spawn(spawn);
+    let elapsed = 0;
+    const step = (pitchAxis: number, count: number) => {
+      for (let i = 0; i < count; i++) {
+        elapsed += neutral.dt;
+        model.step({ ...neutral, autoLevel: false, elapsed, pitchAxis });
+      }
+    };
+    step(1, 1);
+    expect(model.pose.pitchRad).toBeLessThan(0.01);
+    step(1, 119);
+    expect(model.autopilot).toBe(false);
+    expect(model.pose.pitchRad).toBeGreaterThan(0.15);
+    expect(model.pose.pitchRad).toBeLessThan(0.25);
+    expect(model.pose.vy).toBeGreaterThan(0);
+    const climbed = model.pose.y;
+    expect(climbed).toBeGreaterThan(spawn.altM + 1);
+    step(0, 240);
+    expect(model.pose.pitchRad).toBeGreaterThan(0.15);
+    expect(model.pose.vy).toBeGreaterThan(0);
+    expect(model.pose.y).toBeGreaterThan(climbed + 10);
+    step(-1, 300);
+    expect(model.pose.pitchRad).toBeLessThan(-0.1);
+    expect(model.pose.vy).toBeLessThan(0);
+    const released = model.pose.y;
+    step(0, 300);
+    expect(model.pose.pitchRad).toBeLessThan(-0.05);
+    expect(model.pose.vy).toBeLessThan(0);
+    expect(model.pose.y).toBeLessThan(released - 10);
+  });
+
+  it('levels the nose without chasing the selected altitude when auto-level is on', () => {
+    const model = createFlightModel(testProfile, environment);
+    model.spawn(spawn);
+    model.setTargetAltitude(6000);
+    let elapsed = 0;
+    const step = (pitchAxis: number, count: number) => {
+      for (let i = 0; i < count; i++) {
+        elapsed += neutral.dt;
+        model.step({ ...neutral, elapsed, pitchAxis });
+      }
+    };
+    step(-1, 240);
+    expect(model.pose.y).toBeLessThan(6000);
+    expect(model.pose.pitchRad).toBeLessThan(-0.1);
+    step(0, 600);
+    expect(Math.abs(model.pose.pitchRad)).toBeLessThan(0.02);
+    expect(Math.abs(model.pose.vy)).toBeLessThan(1);
+    expect(model.pose.y).toBeLessThan(5900);
+    const settled = model.pose.y;
+    step(0, 120);
+    expect(Math.abs(model.pose.y - settled)).toBeLessThan(1);
+    model.setTargetAltitude(7000);
+    step(0, 1);
+    expect(model.telemetry.altMode).toBe('CLB');
   });
 
   it('refreshes terrain and altitude readouts when paused without changing position', () => {
