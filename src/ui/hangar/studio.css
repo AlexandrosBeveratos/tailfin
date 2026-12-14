@@ -1,0 +1,378 @@
+.tf-studio {
+  --pad: clamp(24px, 2.5vw, 42px);
+  padding: 0;
+  border: 0;
+  width: min(95vw, 1600px);
+  max-width: none;
+  height: min(91dvh, 850px);
+  max-height: none;
+  background: #0f1924;
+  border-radius: 10px;
+  box-shadow: 0 25px 110px #0009;
+  overflow: hidden;
+}
+.tf-studio[data-open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(400px, 33vw, 510px);
+}
+.tf-studio::backdrop {
+  background: #030a12c4;
+  backdrop-filter: blur(14px);
+}
+.tf-inspect {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  background: #1d2d3c;
+}
+.tf-inspect canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  position: absolute;
+  inset: 0;
+}
+.tf-inspect canvas:active {
+  cursor: grabbing;
+}
+.tf-inspect canvas:focus-visible {
+  outline: 2px solid var(--tf-glow);
+  outline-offset: -4px;
+}
+.tf-inspect-title,
+.tf-render-note {
+  position: absolute;
+  pointer-events: none;
+}
+.tf-inspect-title {
+  top: var(--pad);
+  left: var(--pad);
+}
+.tf-inspect-title h2 {
+  font-weight: 560;
+  font-size: clamp(25px, 2.65vw, 44px);
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+  margin-top: 5px;
+}
+.tf-inspect-actions,
+.tf-inspect-views,
+.tf-zoom,
+.tf-inspect-actions button,
+.tf-render-note,
+.tf-paint header,
+.tf-paint footer,
+.tf-presets {
+  display: flex;
+  align-items: center;
+}
+.tf-inspect-actions {
+  position: absolute;
+  inset: auto 0 0;
+  justify-content: space-between;
+  padding: 60px var(--pad) calc(0.7 * var(--pad));
+  gap: 10px;
+  background: linear-gradient(transparent, #031121ad);
+  pointer-events: none;
+}
+.tf-inspect-views,
+.tf-zoom {
+  pointer-events: auto;
+}
+.tf-inspect-views {
+  gap: clamp(12px, 1.8vw, 32px);
+}
+.tf-inspect-actions button {
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 42px;
+  color: #e0e7ed;
+}
+.tf-inspect-actions button:hover,
+.tf-presets button:enabled:hover {
+  color: var(--tf-accent);
+}
+.tf-inspect-actions button[aria-pressed='true'] {
+  color: var(--tf-glow);
+  box-shadow: inset 0 -2px var(--tf-accent);
+}
+.tf-zoom button {
+  width: 42px;
+}
+.tf-render-note {
+  inset: 40% 10%;
+  justify-content: center;
+  gap: 10px;
+}
+.tf-paint {
+  padding: 0 var(--pad);
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+}
+.tf-paint header,
+.tf-paint footer {
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(12px, 2.75vh, 28px) 0;
+}
+.tf-paint header {
+  border-bottom: 1px solid var(--tf-hair);
+}
+.tf-paint h2 {
+  font-size: clamp(21px, 1.75vw, 29px);
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.tf-paint footer {
+  border-top: 1px solid var(--tf-hair);
+}
+.tf-paint footer .tf-primary {
+  min-width: 44%;
+  max-width: 60%;
+  height: auto;
+  min-height: 46px;
+  white-space: normal;
+}
+.tf-paint button:disabled {
+  opacity: 0.45;
+}
+.tf-paint-scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff42 transparent;
+  margin-inline: calc(-1 * var(--pad));
+  padding-inline: var(--pad);
+  padding-bottom: 12px;
+  overscroll-behavior: contain;
+}
+.tf-paint fieldset {
+  min-width: 0;
+  margin-top: clamp(20px, 4dvh, 42px);
+}
+.tf-paint legend {
+  font-size: 16px;
+  font-weight: 610;
+  margin-bottom: clamp(10px, 1.9dvh, 18px);
+}
+.tf-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.tf-swatches button {
+  position: relative;
+  font-size: 13px;
+  font-weight: 520;
+  text-align: start;
+  color: var(--tf-muted);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.tf-sample {
+  display: block;
+  width: 100%;
+  height: clamp(44px, 7dvh, 68px);
+  margin-bottom: 9px;
+  border-radius: 4px;
+  outline: 1px solid #f5fbff33;
+  outline-offset: -1px;
+}
+.tf-swatches button:hover .tf-sample {
+  outline-color: #fff9;
+}
+.tf-swatches button[data-checked] {
+  color: var(--tf-glow);
+}
+.tf-swatches button[data-checked] .tf-sample {
+  outline: 2px solid var(--tf-accent);
+}
+.tf-swatches button svg:last-child {
+  color: #fff;
+  position: absolute;
+  bottom: 32px;
+  right: 7px;
+  stroke-width: 2.6;
+}
+.tf-ui .tf-swatches button:focus-visible {
+  outline-offset: 4px;
+}
+.tf-presets {
+  gap: clamp(16px, 1.8vw, 32px);
+  border-bottom: 1px solid var(--tf-hair);
+  padding-bottom: 9px;
+  margin-top: -6px;
+}
+.tf-presets button {
+  min-height: 38px;
+  font-size: 13px;
+  color: var(--tf-muted);
+}
+.tf-presets button:last-child {
+  margin-left: auto;
+}
+.tf-mark {
+  display: grid;
+  grid-template-columns: minmax(85px, 0.75fr) minmax(0, 1.5fr) 38px;
+  align-items: center;
+  min-height: clamp(58px, 8.1dvh, 79px);
+  padding: 9px 0;
+  column-gap: 16px;
+}
+.tf-mark + .tf-mark {
+  border-top: 1px solid #e4efff14;
+}
+.tf-mark .tf-toggle {
+  grid-area: 1/1/2/-1;
+  overflow-wrap: anywhere;
+}
+.tf-mark .tf-toggle > span:first-child {
+  max-width: 29%;
+}
+.tf-mark-field {
+  grid-area: 1/2/2/3;
+  min-width: 0;
+}
+.tf-mark-field input {
+  width: 100%;
+  height: 40px;
+  padding-inline: 12px;
+  border-radius: 4px;
+  border: 1px solid var(--tf-hair);
+  background: #050f19aa;
+  color: var(--tf-ink);
+  font-size: 14px;
+}
+.tf-mark-field input:hover {
+  border-color: #a2bdd576;
+}
+.tf-mark-field input[aria-invalid='true'] {
+  border-color: #f9a586;
+}
+.tf-mark-field [role='alert'] {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #ffc2aa;
+}
+@media (max-width: 1050px), (max-height: 740px) {
+  .tf-studio {
+    --pad: 22px;
+  }
+  .tf-paint header,
+  .tf-paint footer {
+    padding: 14px 0;
+  }
+  .tf-paint fieldset {
+    margin-top: 20px;
+  }
+  .tf-mark {
+    padding-block: 6px;
+    min-height: 54px;
+  }
+  .tf-presets {
+    padding-bottom: 5px;
+  }
+}
+@media (max-width: 1050px) {
+  .tf-inspect-actions button {
+    font-size: 12px;
+  }
+  .tf-inspect-actions {
+    gap: 6px;
+  }
+  .tf-zoom button {
+    width: 36px;
+  }
+}
+@media (max-width: 850px), (max-height: 560px) {
+  .tf-studio {
+    width: 100%;
+    height: 100dvh;
+    --pad: 18px;
+    border-radius: 0;
+  }
+  .tf-inspect-title {
+    top: 14px;
+  }
+  .tf-inspect-title h2 {
+    font-size: 21px;
+    margin: 0;
+  }
+  .tf-inspect-title .tf-eyebrow {
+    font-size: 10px;
+  }
+  .tf-inspect-actions {
+    padding: 32px 16px 8px;
+  }
+  .tf-paint header,
+  .tf-paint footer {
+    padding: 10px 0;
+  }
+  .tf-paint footer {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .tf-paint fieldset {
+    margin-top: 15px;
+  }
+  .tf-paint legend {
+    font-size: 14px;
+    margin-bottom: 9px;
+  }
+  .tf-paint h2 {
+    font-size: 19px;
+  }
+  .tf-sample {
+    height: 36px;
+  }
+  .tf-swatches {
+    gap: 8px;
+  }
+  .tf-swatches button {
+    font-size: 12px;
+  }
+  .tf-mark {
+    column-gap: 9px;
+  }
+  .tf-mark-field input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 850px) and (min-height: 541px), (max-width: 620px) {
+  .tf-studio[data-open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(155px, 36dvh, 400px) minmax(0, 1fr);
+  }
+  .tf-paint header {
+    padding: 16px 0;
+  }
+  .tf-paint header .tf-close {
+    position: absolute;
+    right: 20px;
+    top: 12px;
+  }
+}
+@media (min-width: 621px) and (max-height: 540px) {
+  .tf-studio {
+    --pad: 14px;
+  }
+  .tf-studio[data-open] {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 46%);
+  }
+}
+@media (max-width: 420px), (max-width: 1000px) and (min-width: 621px) {
+  .tf-zoom {
+    position: absolute;
+    right: 8px;
+    bottom: 54px;
+    flex-direction: column;
+  }
+  .tf-inspect-views {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

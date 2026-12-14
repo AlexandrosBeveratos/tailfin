@@ -1,0 +1,38 @@
+name: Report a problem
+description: Help reproduce a flight, rendering, sound or control issue.
+title: '[Bug] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a vulnerability follow the [security guide](https://github.com/felixpy/tailfin/blob/main/SECURITY.md).
+        Remove private locations, tokens, account details and local paths.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start with a fresh flight. Include the destination, camera, weather and time when relevant.
+      placeholder: |
+        1. Open World atlas and choose Lofoten.
+        2. Switch to wing view.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+      description: Describe the difference and how often it happens.
+    validations:
+      required: true
+  - type: textarea
+    id: device
+    attributes:
+      label: Environment
+      description: Browser version, OS, GPU, quality setting, interface language, viewport and commit if known.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: A short clip or a redacted error message is useful. Warn readers about lightning before the link.

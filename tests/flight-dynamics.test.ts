@@ -1,0 +1,370 @@
+import { Group, PerspectiveCamera } from 'three/webgpu';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CAMERA_SHOTS, METERS_TO_FEET } from '@/config/constants';
+import type { CreateFlightDynamicsOptions, FlightDynamicsUpdateInput } from '@/contracts';
+import { DEG_TO_RAD, KT_TO_MPS } from '@/simulation/flight-atmosphere';
+import { createFlightModel, type FlightModelFactory } from '@/simulation/flight-model';
+import { createFlightDynamics } from '@/simulation/flight-dynamics';
+
+const fjord = { lat: 68, lon: 13, headingDeg: 90, altM: 6100, label: ' Lofoten ' };
+const flights = new Set<ReturnType<typeof createFlightDynamics>>();
+
+function simulator(
+  overrides: Partial<CreateFlightDynamicsOptions> = {},
+  makeModel?: FlightModelFactory,
+) {
+  const events = new EventTarget();
+  vi.stubGlobal('window', events);
+  vi.stubGlobal('HTMLElement', class extends EventTarget {});
+  const frame: FlightDynamicsUpdateInput = {
+    dt: 1 / 60,
+    elapsed: 0,
+    region: 'swiss-alps',
+    camera: new PerspectiveCamera(60, 16 / 9),
+    cameraMode: 'chase',
+    weather: 'sky-clear',
+    inCloud: 0,
+    turnResponse: 'standard',
+    autoLevel: true,
+    autopilot: true,
+    flaps: 0,
+  };
+  const onAutopilotChange = vi.fn<(enabled: boolean) => void>((enabled) => {
+    frame.autopilot = enabled;
+  });
+  const flight = createFlightDynamics(
+    {
+      domElement: new EventTarget() as HTMLElement,
+      isPaused: () => false,
+      sampleElevation: () => 0,
+      onAutopilotChange,
+      onCameraModeChange: (mode) => {
+        frame.cameraMode = mode;
+      },
+      onRegionChange: (region) => {
+        frame.region = region;
+      },
+      onFlapsChange: (value) => {
+        frame.flaps = value;
+      },
+      ...overrides,
+    },
+    makeModel,
+  );
+  flights.add(flight);
+  const key = (code: string, down = true) =>
+    events.dispatchEvent(
+      Object.assign(new Event(down ? 'keydown' : 'keyup', { cancelable: true }), { code }),
+    );
+  function step(dt = 1 / 60) {
+    frame.dt = dt;
+    frame.elapsed += dt;
+    return { ...flight.update(frame) };
+  }
+  return { flight, frame, step, key, onAutopilotChange };
+}
+
+afterEach(() => {
+  for (const flight of flights) flight.dispose();
+  flights.clear();
+  vi.unstubAllGlobals();
+});
+
+describe('flight dynamics and presentation', () => {
+  it('uses the selected motion before the mesh loads and does not restart for a mesh refresh', () => {
+    const factory = vi.fn<FlightModelFactory>(createFlightModel);
+    const { flight, step, key } = simulator({ initialAircraft: 'a350-1000' }, factory);
+    expect(flight.getTelemetry().tasKt).toBeCloseTo(488);
+    const pose = flight.getMotion();
+    key('KeyA');
+    for (let i = 0; i < 40; i++) step();
+    expect(pose.bankRightRad).toBeLessThan(0);
+    const mesh = new Group();
+    flight.attachAircraft(mesh, 'a350-1000');
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(mesh.position.toArray()).toEqual([pose.x, pose.y, pose.z]);
+    expect(flight.aircraftVelocity.toArray()).toEqual([pose.vx, pose.vy, pose.vz]);
+    expect(flight.getMotion()).toBe(pose);
+    flight.attachAircraft(mesh, 'sr22t');
+    expect(factory).toHaveBeenCalledTimes(2);
+    expect(factory.mock.calls[1]![2]?.pose).toBe(pose);
+    expect(flight.getMotion()).not.toBe(pose);
+    expect(flight.getTelemetry().tasKt).toBeCloseTo(213);
+    expect(flight.getMotion().bankRightRad).toBe(pose.bankRightRad);
+  });
+
+  it('keeps the old rig and motion together on tuning or binding failure, then permits retry', () => {
+    const factory = vi.fn<FlightModelFactory>(createFlightModel);
+    const { flight, step } = simulator({}, factory);
+    const initial = new Group();
+    const candidate = new Group();
+    flight.attachAircraft(initial, 'sr22t');
+    const pose = flight.getMotion();
+    const switchModel = () => flight.attachAircraft(candidate, 'a350-1000');
+    factory.mockImplementationOnce((profile, env, previous) =>
+      createFlightModel({ ...profile, cruiseKt: -1 }, env, previous),
+    );
+    expect(switchModel).toThrow(RangeError);
+    step();
+    expect(initial.position.equals(flight.aircraftPosition)).toBe(true);
+    expect(candidate.position.length()).toBe(0);
+    const binding = vi.spyOn(candidate, 'getObjectByName').mockImplementationOnce(() => {
+      throw new Error('Invalid rig');
+    });
+    expect(switchModel).toThrow('Invalid rig');
+    binding.mockRestore();
+    step();
+    expect(initial.position.equals(flight.aircraftPosition)).toBe(true);
+    expect(flight.getMotion()).toBe(pose);
+    switchModel();
+    expect(flight.getMotion()).not.toBe(pose);
+    expect(flight.getTelemetry().tasKt).toBeCloseTo(488);
+    expect(candidate.position.equals(flight.aircraftPosition)).toBe(true);
+  });
+
+  it('lets the aircraft keep flying under autopilot without claiming the player camera or keys', () => {
+    let player = true;
+    const { flight, step, key, frame, onAutopilotChange } = simulator({
+      isControlled: () => player,
+    });
+    flight.teleportToGlobalSpawn(fjord);
+    frame.camera.position.set(111, 222, 333);
+    const camera = frame.camera.clone();
+    frame.controlled = false;
+    frame.autopilot = false;
+    key('KeyA');
+    step();
+    key('KeyP');
+    key('Digit2');
+    key('KeyG');
+    for (let i = 0; i < 60; i++) step();
+    expect(flight.getMotion().x).toBeGreaterThan(100);
+    expect(Math.abs(flight.getTelemetry().rollDeg)).toBeLessThan(0.1);
+    expect(frame.camera.position.equals(camera.position)).toBe(true);
+    expect(frame.camera.quaternion.equals(camera.quaternion)).toBe(true);
+    expect(frame.cameraMode).toBe('chase');
+    expect(frame.flaps).toBe(0);
+    expect(onAutopilotChange).not.toHaveBeenCalled();
+    frame.controlled = true;
+    frame.autopilot = true;
+    step();
+    expect(frame.camera.position.equals(camera.position)).toBe(false);
+    expect(onAutopilotChange).not.toHaveBeenCalled();
+    key('KeyA');
+    flight.releaseControls();
+    step();
+    expect(onAutopilotChange).not.toHaveBeenCalled();
+    player = false;
+    key('KeyP');
+    key('KeyD');
+    player = true;
+    step();
+    expect(onAutopilotChange).not.toHaveBeenCalled();
+    key('KeyD');
+    step();
+    expect(onAutopilotChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('releases a captured drag during a control transfer without a frame in between', () => {
+    const domElement = new EventTarget() as HTMLElement;
+    const { flight } = simulator({ domElement });
+    const pointer = (type: string, clientX: number) =>
+      domElement.dispatchEvent(
+        Object.assign(new Event(type), { pointerId: 1, button: 0, clientX, clientY: 20 }),
+      );
+    const initial = flight.getView();
+    pointer('pointerdown', 10);
+    pointer('pointermove', 45);
+    domElement.dispatchEvent(Object.assign(new Event('wheel'), { deltaY: 60 }));
+    const moved = flight.getView();
+    expect(moved.yaw).not.toBe(initial.yaw);
+    expect(moved.zoom).not.toBe(initial.zoom);
+    flight.releaseControls();
+    pointer('pointermove', 95);
+    expect(flight.getView()).toEqual(moved);
+  });
+
+  it('preserves a global course through a regional label update and a subsequent reset', () => {
+    const { flight, frame, step } = simulator();
+    flight.teleportToGlobalSpawn(fjord);
+    frame.region = 'open-ocean';
+    expect(step(0)).toMatchObject({
+      region: 'open-ocean',
+      activeWaypoint: 'LOFOTEN',
+      tourWaypointIndex: null,
+    });
+    expect(flight.getMotion().x).toBe(0);
+    flight.reset();
+    expect(flight.getTelemetry().region).toBe('swiss-alps');
+    expect(flight.getTelemetry().tourWaypointIndex).toBe(0);
+  });
+
+  it('keeps the same point in the viewfinder after an origin shift', () => {
+    const { flight, step } = simulator();
+    const view = {
+      yaw: 0.13,
+      pitch: 0.29,
+      zoom: 0.75,
+      target: { x: 1540, z: -370, elevation: 420, fov: 14 },
+    };
+    flight.teleportToGlobalSpawn({ ...fjord, view });
+    expect(flight.getView()).toEqual(view);
+    expect(flight.getAltitudeState()).toMatchObject({ currentAltM: 6100, selectedAltM: 6000 });
+    const before = step();
+    const saved = flight.getView();
+    const attitude = flight.aircraftQuaternion.clone();
+    flight.applyOriginShift(1600, -800);
+    expect(flight.getTelemetry().posX).toBeCloseTo(before.posX - 1600);
+    expect(flight.getTelemetry().posZ).toBeCloseTo(before.posZ + 800);
+    expect(flight.aircraftQuaternion.equals(attitude)).toBe(true);
+    expect(flight.getView().target?.x).toBeCloseTo(saved.target!.x, 8);
+    expect(flight.getView().target?.z).toBeCloseTo(saved.target!.z, 8);
+    const resumed = step();
+    expect(resumed.headingDeg).toBeCloseTo(90, 2);
+    expect(resumed.posX).toBeGreaterThan(before.posX - 1600);
+    expect(resumed.activeWaypoint).toBe('LOFOTEN');
+    expect(resumed.tourWaypointIndex).toBeNull();
+  });
+  it('handles a ridge during a descent, then returns to the pilot’s selection', () => {
+    let terrain = 0;
+    const { flight, step } = simulator({ sampleElevation: () => terrain });
+    flight.teleportToGlobalSpawn(fjord);
+    expect(flight.setTargetAltitude(4150)).toBe(4000);
+    const descent = step(0.2);
+    expect(descent.vsiFpm).toBeLessThan(0);
+    terrain = 6300;
+    const correction = step(0.2);
+    expect(correction.aglFt).toBeGreaterThanOrEqual(65 * METERS_TO_FEET);
+    expect(correction.vsiFpm).toBeGreaterThanOrEqual(0);
+    expect(flight.getAltitudeState()).toMatchObject({
+      selectedAltM: 4000,
+      msaFloorM: 8000,
+      effectiveTargetAltM: 8000,
+      msaActive: true,
+      mode: 'CLB',
+    });
+    terrain = 0;
+    step();
+    expect(flight.getAltitudeState()).toMatchObject({
+      selectedAltM: 4000,
+      effectiveTargetAltM: 4000,
+      msaActive: false,
+      mode: 'DES',
+    });
+  });
+  it('uses the regional peak for arrivals and respects a continuous climb request', () => {
+    const { flight, step } = simulator({ getMaxElevationNear: () => 4800 });
+    flight.teleportToGlobalSpawn({ ...fjord, altM: 4000 });
+    expect(flight.aircraftPosition.y).toBe(6000);
+    flight.teleportToGlobalSpawn({ ...fjord, altM: 9000, immediate: false });
+    expect(flight.getAltitudeState()).toMatchObject({
+      currentAltM: 6000,
+      selectedAltM: 9000,
+      mode: 'CLB',
+    });
+    const climb = step(0.2);
+    expect(climb.vsiFpm).toBeGreaterThan(0);
+    expect(climb.posY).toBeLessThan(6100);
+  });
+  it('gives a manual turn control once and preserves its course on re-engagement', () => {
+    const { flight, step, key, onAutopilotChange } = simulator();
+    flight.teleportToGlobalSpawn(fjord);
+    key('KeyD');
+    step(0);
+    expect(onAutopilotChange).not.toHaveBeenCalled();
+    for (let i = 0; i < 100; i++) step();
+    expect(onAutopilotChange).toHaveBeenCalledExactlyOnceWith(false);
+    const turn = step();
+    expect(turn.rollDeg).toBeGreaterThan(1);
+    expect(turn.headingDeg).toBeGreaterThan(90);
+    key('KeyD', false);
+    key('KeyP');
+    expect(onAutopilotChange).toHaveBeenLastCalledWith(true);
+    for (let i = 0; i < 480; i++) step();
+    const level = step();
+    expect(Math.abs(level.rollDeg)).toBeLessThan(Math.abs(turn.rollDeg));
+    expect(Math.abs(level.headingDeg - turn.headingDeg)).toBeLessThan(6);
+  });
+  it('prevents a stalled frame from advancing an entire second of travel', () => {
+    const { flight, step } = simulator();
+    flight.teleportToGlobalSpawn(fjord);
+    const start = flight.aircraftPosition.clone();
+    step(-1);
+    expect(flight.aircraftPosition.equals(start)).toBe(true);
+    const moved = step(1);
+    expect(Math.hypot(moved.posX, moved.posZ)).toBeCloseTo(moved.tasKt * KT_TO_MPS * 0.2, 5);
+  });
+  it('reinitializes speed and pilot view when changing flight decks without moving the aircraft', () => {
+    const { flight, step } = simulator();
+    flight.teleportToGlobalSpawn(fjord);
+    flight.setCameraMode('cockpit');
+    flight.setCockpitLook(160, -85);
+    expect(flight.getView().yaw).toBeCloseTo(78 * DEG_TO_RAD);
+    expect(flight.getView().pitch).toBeCloseTo(-34 * DEG_TO_RAD);
+    const widebody = new Group();
+    const fuselage = new Group();
+    fuselage.name = 'Airframe';
+    // The light aircraft deliberately contains the other model's old detection marker.
+    const light = new Group();
+    light.add(fuselage);
+    const pos = flight.aircraftPosition.clone();
+    flight.attachAircraft(widebody, 'a350-1000');
+    expect(widebody.position.equals(pos)).toBe(true);
+    expect(flight.getView().pitch).toBeCloseTo(-13 * DEG_TO_RAD);
+    expect(step(0).tasKt).toBeCloseTo(488);
+    flight.attachAircraft(light, 'sr22t');
+    expect(step(0).tasKt).toBeCloseTo(213);
+    expect(flight.aircraftPosition.equals(pos)).toBe(true);
+  });
+  it.each(CAMERA_SHOTS)('keeps the $mode camera and telemetry finite in cloud', ({ mode }) => {
+    const { flight, frame, step } = simulator();
+    frame.cameraMode = mode;
+    frame.weather = 'imc-storm';
+    frame.inCloud = 1;
+    flight.teleportToGlobalSpawn({
+      ...fjord,
+      headingDeg: 359.9,
+      frameDestination: true,
+      target: { x: 850, z: -3400, fov: 23, elevation: 700 },
+    });
+    for (let i = 0; i < 20; i++) step();
+    const sample = step();
+    expect(sample).toMatchObject({ weather: 'imc-storm', inCloud: 1 });
+    expect(
+      [
+        sample.pitchDeg,
+        sample.rollDeg,
+        sample.gLoad,
+        ...frame.camera.position.toArray(),
+        ...frame.camera.projectionMatrix.elements,
+      ].every(Number.isFinite),
+    ).toBe(true);
+    expect(frame.camera.quaternion.length()).toBeCloseTo(1, 7);
+    expect(frame.camera.near).toBeGreaterThan(0);
+    expect(frame.camera.far).toBeGreaterThan(frame.camera.near);
+  });
+  it('resets a global flight back to the tour and releases all controls', () => {
+    const { flight, frame, step, key } = simulator();
+    frame.region = 'norwegian-fjords';
+    expect(step().region).toBe('norwegian-fjords');
+    flight.setAutopilot(false);
+    flight.setAutopilot(true);
+    flight.applyOriginShift(300, 500);
+    expect(step().tourWaypointIndex).toBeNull();
+    flight.setCameraMode('wing');
+    key('KeyG');
+    expect(frame.flaps).toBe(0.5);
+    key('KeyG');
+    expect(frame.flaps).toBe(1);
+    key('KeyG');
+    expect(frame.flaps).toBe(0);
+    flight.reset();
+    const home = step();
+    expect(home.region).toBe('swiss-alps');
+    expect(home.tourWaypointIndex).not.toBeNull();
+    expect(frame.cameraMode).toBe('chase');
+    flight.dispose();
+    key('Digit2');
+    expect(frame.cameraMode).toBe('chase');
+  });
+});

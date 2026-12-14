@@ -1,0 +1,99 @@
+import type { FixedWingProfile } from '@/config/flight-profiles';
+import { clamp, computeClimbThrottleOffset, damp, KT_TO_MPS, MPS_TO_KT } from './flight-atmosphere';
+
+export interface Propulsion {
+  throttle: number;
+  targetSpeedKt: number;
+  speedMps: number;
+  rpm: number;
+}
+
+interface PropulsionInput {
+  dt: number;
+  autopilot: boolean;
+  throttleAxis: number;
+  flapsActual: number;
+  bankRightRad: number;
+  verticalSpeedMps: number;
+}
+
+function throttleCurve(
+  profile: FixedWingProfile,
+  tasKt: number,
+  minKt = profile.minimumKt,
+  maxKt = profile.maximumKt,
+): number {
+  const { idle, range } = profile.throttle;
+  return idle + (range * (tasKt - minKt)) / (maxKt - minKt);
+}
+
+export function computeThrottleForTas(profile: FixedWingProfile, tasKt: number): number {
+  return clamp(throttleCurve(profile, tasKt), 0.24, 1);
+}
+
+export function bankLoadFactor(bankRightRad: number): number {
+  return 1 / Math.max(0.55, Math.cos(bankRightRad));
+}
+
+export function cruisePropulsion(profile: FixedWingProfile): Propulsion {
+  return {
+    targetSpeedKt: profile.cruiseKt,
+    speedMps: profile.cruiseKt * KT_TO_MPS,
+    throttle: profile.throttle.trim ?? computeThrottleForTas(profile, profile.cruiseKt),
+    rpm: profile.rpm.initial,
+  };
+}
+
+export function stepLongitudinalPropulsion(
+  profile: FixedWingProfile,
+  state: Propulsion,
+  input: PropulsionInput,
+): number {
+  const { dt, autopilot, throttleAxis, flapsActual, bankRightRad, verticalSpeedMps } = input;
+  const { fullFlaps, rpm } = profile;
+  const minKt = profile.minimumKt + flapsActual * (fullFlaps.minimumKt - profile.minimumKt);
+  const maxKt = profile.maximumKt + flapsActual * (fullFlaps.maximumKt - profile.maximumKt);
+  const climb = computeClimbThrottleOffset(verticalSpeedMps);
+  const limited = profile.throttle.reference === 'flap-limited';
+  if (throttleAxis !== 0) {
+    state.throttle = clamp(state.throttle + throttleAxis * 0.42 * dt, 0.24, 1.0);
+    state.targetSpeedKt = clamp(
+      minKt + ((state.throttle - 0.24) / 0.76) * (maxKt - minKt),
+      minKt,
+      maxKt,
+    );
+  } else {
+    if (autopilot) {
+      const cruiseKt = profile.cruiseKt + flapsActual * (fullFlaps.cruiseKt - profile.cruiseKt);
+      state.targetSpeedKt = damp(state.targetSpeedKt, clamp(cruiseKt, minKt, maxKt), 1.2, dt);
+    } else {
+      state.targetSpeedKt = clamp(state.targetSpeedKt, minKt, maxKt);
+    }
+    // The flap-limited target can exceed the moving envelope during extension.
+    const baseline = limited
+      ? throttleCurve(profile, state.targetSpeedKt, minKt, maxKt)
+      : computeThrottleForTas(profile, state.targetSpeedKt);
+    state.throttle = damp(
+      state.throttle,
+      clamp(baseline + climb, 0.24, 1),
+      autopilot ? 2 : 1.8,
+      dt,
+    );
+  }
+
+  const loadFactor = bankLoadFactor(bankRightRad);
+  const penaltyKt = (loadFactor - 1) * 10 + flapsActual * 12;
+  const equilibriumKt = clamp(
+    state.targetSpeedKt - penaltyKt * 0.25,
+    minKt,
+    limited ? maxKt : profile.maximumKt,
+  );
+  state.speedMps = damp(state.speedMps, equilibriumKt * KT_TO_MPS, profile.speedResponse, dt);
+  const targetRpm =
+    rpm.base +
+    state.throttle * rpm.throttleGain +
+    climb * rpm.climbGain +
+    (state.speedMps * MPS_TO_KT - profile.minimumKt) * rpm.speedGain;
+  state.rpm = damp(state.rpm, clamp(targetRpm, rpm.minimum, rpm.maximum), 3.8, dt);
+  return loadFactor;
+}

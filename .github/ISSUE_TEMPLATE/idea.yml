@@ -1,0 +1,28 @@
+name: Suggest an idea
+description: Describe a flight, creative tool or improvement you would use.
+title: '[Idea] '
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Set the scene. Who is flying and what would they like to see or hear?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: Give one example that a pilot or contributor could try.
+    validations:
+      required: true
+  - type: textarea
+    id: tradeoffs
+    attributes:
+      label: Alternatives and trade-offs
+      description: Mention any workarounds, accessibility considerations, data costs or performance limits.
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Link to examples and credit their creators. Share only material you have permission to use.

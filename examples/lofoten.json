@@ -1,0 +1,33 @@
+{
+  "duration": 3,
+  "initialShot": 1,
+  "cues": [
+    {
+      "at": 0,
+      "call": "setAircraft",
+      "args": ["a350-1000"]
+    },
+    {
+      "at": 0,
+      "call": "overfly",
+      "args": ["lofoten-islands", 7],
+      "spanMeters": 13200
+    },
+    {
+      "at": 0,
+      "call": "setWeather",
+      "args": ["sky-clear"]
+    },
+    {
+      "at": 0,
+      "call": "setTimeOfDay",
+      "args": [24, 254]
+    },
+    {
+      "at": 0,
+      "duration": 3,
+      "orbit": [82, -30],
+      "zoom": -80
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "duration": 3,
+  "initialShot": 1,
+  "cues": [
+    {
+      "at": 0,
+      "call": "setAircraft",
+      "args": ["a350-1000"]
+    },
+    {
+      "at": 0,
+      "call": "overfly",
+      "args": ["new-york-manhattan", 7],
+      "spanMeters": 10600
+    },
+    {
+      "at": 0,
+      "call": "setWeather",
+      "args": ["sky-clear"]
+    },
+    {
+      "at": 0,
+      "call": "setTimeOfDay",
+      "args": [17, 247]
+    },
+    {
+      "at": 0,
+      "duration": 3,
+      "orbit": [86, -20],
+      "zoom": -60
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "duration": 3,
+  "initialShot": 1,
+  "cues": [
+    {
+      "at": 0,
+      "call": "setAircraft",
+      "args": ["sr22t"]
+    },
+    {
+      "at": 0,
+      "call": "overfly",
+      "args": ["yellowstone-spring", 7],
+      "spanMeters": 3450
+    },
+    {
+      "at": 0,
+      "call": "setWeather",
+      "args": ["sky-clear"]
+    },
+    {
+      "at": 0,
+      "call": "setTimeOfDay",
+      "args": [49, 168]
+    },
+    {
+      "at": 0,
+      "duration": 3,
+      "orbit": [74, -28],
+      "zoom": -60
+    }
+  ]
+}

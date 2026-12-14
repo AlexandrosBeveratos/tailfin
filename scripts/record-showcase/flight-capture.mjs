@@ -1,0 +1,72 @@
+// A cut may change the landmark and the altitude. Do not let a tile request
+// or a change in zoom during the take change simulation time or atlas scale.
+export async function lockFlight(cdp, spanMeters, warmup = 8) {
+  if (!Number.isFinite(spanMeters)) throw new Error('A flight take needs a finite map span');
+  const proof = await cdp.eval(`(async () => {
+    const s = window.__STAGE__;
+    for (let i = 0; i < ${warmup}; i++) await s.stepFrame(1/60);
+    return s.call('beginCaptureTake', ${spanMeters});
+  })()`);
+  if (!proof?.atlasVersion || !proof.imagery || !proof.dem || !proof.surface) {
+    throw new Error('Flight map failed to load');
+  }
+  console.log(
+    '[capture] Locked ' +
+      spanMeters +
+      ' m at z' +
+      proof.detailZoom +
+      ' (' +
+      proof.dem +
+      ' elevation and ' +
+      proof.imagery +
+      ' image tiles)',
+  );
+  return proof;
+}
+
+export async function captureFlightFrame(cdp, proof, fps, output) {
+  const { frame, bytes } = await cdp.eval(`(async () => {
+    const s = window.__STAGE__;
+    if (${fps > 0}) await s.stepFrame(${fps > 0 ? 1 / fps : 0});
+    const coverage = await s.call('prepareCaptureFrame');
+    const tiles = s.call('getMetrics').tileStats;
+    if (!tiles || tiles.detailTilesPending || tiles.fallbackActive)
+      throw new Error('Unresolved flight tiles');
+    const output = ${JSON.stringify(output)};
+    const surface = s.getCanvas();
+    if (surface.width < output.width || surface.height < output.height)
+      throw new Error('Flight canvas below target resolution');
+    let image = surface;
+    if (surface.width !== output.width || surface.height !== output.height) {
+      image = document.createElement('canvas');
+      image.width = output.width;
+      image.height = output.height;
+      const ctx = image.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(surface,0,0,image.width,image.height);
+    }
+    const blob = await new Promise(resolve => image.toBlob(resolve,'image/'+output.format,(output.quality ?? 98) / 100));
+    if(!blob?.size) throw new Error('No flight image returned');
+    window.__flightFrame = blob;
+    return {frame:coverage, bytes:blob.size};
+  })()`);
+  if (!frame || Object.keys(proof).some((key) => frame[key] !== proof[key])) {
+    throw new Error('Map changed during take. Check the planned map extent.');
+  }
+  // One 4K PNG can exceed a CDP message limit. Transfer the exact canvas
+  // snapshot in small parts before allowing the simulation to advance.
+  const chunks = [];
+  const chunkSize = 512 * 1024;
+  for (let offset = 0; offset < bytes; offset += chunkSize) {
+    const part = await cdp.eval(`new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result.split(',')[1]);
+      reader.onerror=()=>reject(reader.error);
+      reader.readAsDataURL(window.__flightFrame.slice(${offset},${offset + chunkSize}));
+    })`);
+    chunks.push(Buffer.from(part, 'base64'));
+  }
+  const result = Buffer.concat(chunks);
+  if (result.length !== bytes) throw new Error('Truncated flight frame');
+  return result;
+}

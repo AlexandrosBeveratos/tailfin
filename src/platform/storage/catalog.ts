@@ -1,0 +1,34 @@
+import type { AircraftId } from '@/contracts';
+
+// First address is writable. Older keys are fallbacks until a user explicitly clears that data.
+function setting(key: string) {
+  return ['tailfin:' + key, 'skyborne-atlas:' + key] as const;
+}
+
+export const storageCatalog = {
+  settings: {
+    language: setting('language'),
+    quality: setting('quality'),
+    reduceFlashes: setting('reduce-flashes'),
+    turnResponse: setting('turn-response'),
+    autoLevel: setting('auto-level'),
+    saved: setting('saved'),
+    recent: setting('recent'),
+    finish: (id: AircraftId) => ['tailfin:finish:v1:' + id] as const,
+  },
+  recentLimit: 24,
+  album: {
+    name: 'tailfin-photos',
+    legacy: 'skyborne-atlas-photos',
+    version: 1,
+    metadata: 'photos',
+    originals: 'originals',
+  },
+  tiles: {
+    name: 'tailfin-earth-tiles-v1',
+    maxEntries: 2400,
+    pruneInterval: 64,
+    retainFraction: 0.85,
+    origin: 'https://tailfin-earth-cache.local',
+  },
+} as const;

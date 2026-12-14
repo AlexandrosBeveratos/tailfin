@@ -1,0 +1,135 @@
+.tf-collage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(315px, 1fr);
+  height: 100%;
+  min-height: 328px;
+  gap: var(--tf-gap);
+}
+.tf-collage fieldset {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.tf-arrange,
+.tf-collage-library {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 14px;
+}
+.tf-arrange {
+  align-items: center;
+}
+.tf-arrange .tf-album-header,
+.tf-arrange .tf-collage-export {
+  width: 100%;
+}
+.tf-arrange .tf-circle {
+  flex-shrink: 0;
+}
+.tf-contact,
+.tf-picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.tf-collage .tf-contact {
+  margin: auto;
+  width: min(100%, max(330px, calc((100dvh - 346px) * 16 / 9)));
+}
+.tf-collage .tf-tile {
+  aspect-ratio: 16/9;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: clamp(6px, 1vw, 13px);
+  border-radius: 6px;
+}
+.tf-collage .tf-tile:hover .tf-cover {
+  transform: none;
+}
+.tf-collage .tf-tile span {
+  font: 600 12px var(--tf-mono);
+  background: #09131ed9;
+  color: white;
+  border-radius: 4px;
+  display: grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+}
+.tf-collage .tf-tile[aria-pressed='true'] span {
+  color: #0c1322;
+  background: var(--tf-accent);
+}
+.tf-collage-library {
+  padding: var(--tf-inset);
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px var(--tf-hair);
+  background: var(--tf-glass);
+}
+.tf-collage-library h3 {
+  font-size: 20px;
+  font-weight: 550;
+  margin: 0;
+}
+.tf-collage-library p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--tf-muted);
+  font-size: 13px;
+  margin: 7px 0 0;
+}
+.tf-picks {
+  overflow: auto;
+  align-content: start;
+  scrollbar-width: thin;
+  scrollbar-color: #fff3 transparent;
+}
+.tf-collage-export {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 840px) {
+  .tf-collage {
+    display: flex;
+    flex-direction: column;
+    min-height: auto;
+    height: auto;
+  }
+  .tf-collage .tf-contact {
+    width: 100%;
+  }
+  .tf-collage-library {
+    min-height: auto;
+  }
+  .tf-picks {
+    grid-template-columns: repeat(auto-fill, minmax(min(136px, 45%), 1fr));
+  }
+}
+@media (max-height: 650px) and (min-width: 841px) {
+  .tf-collage {
+    min-height: 354px;
+  }
+}
+.tf-album-header {
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .tf-album-header:has(.tf-secondary + .tf-secondary) {
+    gap: 8px;
+  }
+  .tf-album-header:has(.tf-secondary + .tf-secondary) h2 {
+    width: 100%;
+  }
+  .tf-album-header .tf-secondary {
+    flex: 1;
+    padding: 0 8px;
+  }
+}

@@ -1,0 +1,115 @@
+import { strict as assert } from 'node:assert';
+import ts from 'typescript';
+
+/** Type-only edges and late imports cannot form an eager module initialization cycle. */
+export function isValueImport(node) {
+  if (ts.isExportDeclaration(node)) {
+    if (node.isTypeOnly) return false;
+    return (
+      !node.exportClause ||
+      !ts.isNamedExports(node.exportClause) ||
+      node.exportClause.elements.length === 0 ||
+      node.exportClause.elements.some((entry) => !entry.isTypeOnly)
+    );
+  }
+  const clause = node.importClause;
+  if (!clause) return true;
+  if (clause.isTypeOnly) return false;
+  const bindings = clause.namedBindings;
+  return (
+    !!clause.name ||
+    !bindings ||
+    ts.isNamespaceImport(bindings) ||
+    bindings.elements.length === 0 ||
+    bindings.elements.some((entry) => !entry.isTypeOnly)
+  );
+}
+
+export function assertAcyclic(graph) {
+  const seen = new Set();
+  const visiting = new Set();
+  function visit(file) {
+    if (seen.has(file)) return;
+    if (visiting.has(file)) {
+      const stack = [...visiting];
+      const path = stack.slice(stack.indexOf(file)).concat(file);
+      throw new Error('Circular runtime dependency ' + path.join(' → '));
+    }
+    visiting.add(file);
+    for (const target of graph.get(file) ?? []) visit(target);
+    visiting.delete(file);
+    seen.add(file);
+  }
+  for (const file of graph.keys()) visit(file);
+}
+
+const browserStores = new Set(['localStorage', 'sessionStorage', 'indexedDB', 'caches']);
+
+export function checkStorageAccess(file, node) {
+  if (file.startsWith('src/platform/storage/')) return;
+  if (
+    (ts.isIdentifier(node) && browserStores.has(node.text)) ||
+    (ts.isElementAccessExpression(node) &&
+      ts.isStringLiteral(node.argumentExpression) &&
+      browserStores.has(node.argumentExpression.text))
+  ) {
+    throw new Error(file + ' should use a typed store from platform/storage');
+  }
+}
+
+export function checkPresentationImport(file, target, eager) {
+  const from = file.split('/')[1];
+  const to = target.split('/')[1];
+  if (to === 'i18n') {
+    assert(
+      ['i18n', 'ui', 'app', 'main.tsx'].includes(from),
+      file + ' → ' + target + ' makes domain code depend on the interface language',
+    );
+    if (eager && target.startsWith('src/i18n/messages/')) {
+      assert(target === 'src/i18n/messages/en.ts', file + ' eagerly loads ' + target);
+    }
+    if (target.startsWith('src/i18n/places/')) {
+      assert.equal(
+        file,
+        target.replace('/places/', '/messages/'),
+        file + ' bypasses the language pack for ' + target,
+      );
+    }
+  }
+  if (from === 'i18n') {
+    assert(
+      ['i18n', 'navigation'].includes(to),
+      file + ' → ' + target + ' couples localization to a runtime feature',
+    );
+  }
+}
+
+const models = 'src/aircraft/models/';
+const adapterFiles = new Set([
+  'src/simulation/flight-input.ts',
+  'src/simulation/flight-dynamics.ts',
+]);
+const isAdapter = (path) =>
+  adapterFiles.has(path) ||
+  path.startsWith('src/simulation/adapters/') ||
+  /^src\/simulation\/.*-adapter\.ts$/.test(path);
+const solver = (path) => path.startsWith('src/simulation/') && !isAdapter(path);
+
+export function checkFlightImport(file, target) {
+  if (target.startsWith(models)) {
+    assert(
+      file.startsWith(models) || file === 'src/aircraft/registry.ts',
+      file + ' bypasses the aircraft registry via ' + target,
+    );
+  }
+  if (file.startsWith('src/gameplay/') || solver(file)) {
+    const domain = solver(file) ? solver(target) : target.startsWith('src/gameplay/');
+    const data = target.startsWith('src/config/') || target === 'src/contracts.ts';
+    // An isolated flight step must run without constructing a scene or a browser.
+    const math = target === 'src/engine/core/math.ts';
+    assert(
+      domain || data || math,
+      file + ' pulls a platform dependency into the flight step via ' + target,
+    );
+  }
+}
