@@ -92,23 +92,27 @@ export function overflight(
   lens?: 6 | 7,
 ): TeleportLocationInput {
   const { id, name, region, icao, recommendedAltM, headingDeg, category } = place;
+  // Own keys only: an id like 'toString' or 'constructor' must not resolve
+  // through Object.prototype into a function where a number/tuple belongs.
+  const height = Object.hasOwn(HEIGHTS, id) ? HEIGHTS[id] : undefined;
+  const lensEntry = Object.hasOwn(LENS, id) ? LENS[id] : undefined;
   const ground =
-    HEIGHTS[id] ??
+    height ??
     (category === 'alpine'
       ? recommendedAltM * 0.39
       : category === 'volcano'
         ? recommendedAltM * 0.3
         : 0);
-  const flyby = lens === 7 ? FLYBYS[id] : undefined;
+  const flyby = lens === 7 && Object.hasOwn(FLYBYS, id) ? FLYBYS[id] : undefined;
   const distance =
     flyby?.[1] ??
-    LENS[id]?.[4] ??
+    lensEntry?.[4] ??
     Math.min(15_300, Math.max(3850, 1.52 * (recommendedAltM - ground)));
   const bearing = flyby?.[0] ?? headingDeg;
   const start = approachPoint(place.lat, place.lon, bearing, distance);
-  const [fov, elevation, lat = place.lat, lon = place.lon] = LENS[id] ?? [
+  const [fov, elevation, lat = place.lat, lon = place.lon] = lensEntry ?? [
     category === 'heritage' ? 13 : 26,
-    HEIGHTS[id],
+    height,
   ];
   const origin = createGlobalGeoTransform(start.lat, start.lon);
   const goal = createGlobalGeoTransform(lat, lon);

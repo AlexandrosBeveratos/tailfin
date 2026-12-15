@@ -11,7 +11,13 @@ function isSubsequence(needle: string, haystack: string): boolean {
 const countries = new Intl.DisplayNames('en', { type: 'region' });
 const countryZh = new Intl.DisplayNames('zh-CN', { type: 'region' });
 export function countryName(region: string, zh = false) {
-  return (zh ? countryZh : countries).of(region) ?? region;
+  try {
+    return (zh ? countryZh : countries).of(region) ?? region;
+  } catch {
+    // DisplayNames throws RangeError on non-region codes such as 'WGS84';
+    // keep the raw label instead of breaking the search index.
+    return region;
+  }
 }
 
 // Fold width variants and Latin accents without stripping kana voicing marks.

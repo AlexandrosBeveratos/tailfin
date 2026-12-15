@@ -1,4 +1,6 @@
 import { flybyLink, sharedFlyby } from '@/navigation/flyby-link';
+import { countryName } from '@/navigation/landmark-search';
+import { overflight } from '@/navigation/overflight';
 import { continentOf, CONTINENTS, OCEANS } from '@/navigation/world-tours.catalog';
 import {
   buildCompactLocationTag,
@@ -118,6 +120,33 @@ describe('Global coordinate parser', () => {
     expect(unicodeDms).not.toBeNull();
     expect(unicodeDms!.lat).toBeCloseTo(-(33 + 51 / 60 + 24.5 / 3600), 5);
     expect(unicodeDms!.lon).toBeCloseTo(151 + 12 / 60 + 55 / 3600, 5);
+  });
+
+  it('keeps the sign of a negative-zero DMS degree', () => {
+    const parsed = parseCoordinates(`-0°30'00", -0°30'00"`);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.lat).toBeCloseTo(-0.5, 6);
+    expect(parsed!.lon).toBeCloseTo(-0.5, 6);
+  });
+
+  it('falls back to the raw label for non-region country codes', () => {
+    expect(countryName('JP')).toBe('Japan');
+    expect(countryName('WGS84')).toBe('WGS84');
+    expect(countryName('WGS84', true)).toBe('WGS84');
+  });
+
+  it('does not resolve overflight tables through Object.prototype', () => {
+    for (const id of ['toString', 'constructor', 'hasOwnProperty']) {
+      const place = { ...GLOBAL_LANDMARKS[0]!, id };
+      for (const lens of [undefined, 6, 7] as const) {
+        const plan = overflight(place, lens);
+        expect(Number.isFinite(plan.lat), id).toBe(true);
+        expect(Number.isFinite(plan.lon), id).toBe(true);
+        expect(Number.isFinite(plan.target!.fov), id).toBe(true);
+        expect(Number.isFinite(plan.target!.x), id).toBe(true);
+        expect(Number.isFinite(plan.target!.z), id).toBe(true);
+      }
+    }
   });
 
   it('clamps polar coordinates beyond ±85° and rejects invalid inputs', () => {
