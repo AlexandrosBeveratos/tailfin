@@ -8,6 +8,9 @@ NOSE_HALF = 0.78
 NOSE_START, NOSE_SPLIT, NOSE_END = 1.23, 4.04, 6.04
 MAIN_START, LEG_END, MAIN_END = 35.4, 38.33, 40.42
 KEEL, ELBOW, OUTER = 0.32, 3.2, 6.05
+LEG_SPLIT = 3.88
+# Clearance for the main panel as its outboard corner rolls past the fixed return.
+SWEEP_GAP = 0.006
 NOSE_ROOF, MAIN_ROOF, LEG_ROOF = -0.49, -0.48, -1.56
 
 
@@ -83,7 +86,7 @@ def _span(a, b, n):
 def _main_floor(x, _s):
     return interp(
         abs(x),
-        [(0, -3.565), (KEEL, -3.56), (1.6, -3.43), (ELBOW, -3.01), (4.5, -2.66), (OUTER, -2.54)],
+        [(0, -3.565), (KEEL, -3.56), (1.6, -3.43), (ELBOW, -3.01), (4.5, -2.56), (OUTER, -2.39)],
     )[0]
 
 
@@ -98,12 +101,14 @@ def _fairing(part, underside):
         u = min(1, max(t, 0))
         return u * u * (3 - 2 * u)
 
+    apron = 1.36
+
     def point(x, s, sign):
-        fore = ramp((MAIN_START - s) / (3.3 - 1.5 * ramp(x / OUTER)))
+        fore = ramp((MAIN_START - s) / (3.3 - 0.35 * ramp(x / OUTER)))
         end = ramp((s - MAIN_END) / 3.4)
         elbow = ramp((x - ELBOW) / 0.49)
         aft = ramp((s - LEG_END) / 1.43)
-        outer = ramp((x - OUTER) / 0.27)
+        outer = ramp((x - OUTER) / apron)
         blend = 1 - (1 - fore) * (1 - end) * (1 - elbow * aft) * (1 - outer)
         x *= 1 - 0.16 * end
         low = _main_floor(x, s)
@@ -113,8 +118,9 @@ def _fairing(part, underside):
         [0, KEEL]
         + _span(KEEL, ELBOW, 12)[1:]
         + _span(ELBOW, ELBOW + 0.49, 6)[1:]
-        + _span(ELBOW + 0.49, OUTER, 9)[1:]
-        + _span(OUTER, OUTER + 0.27, 5)[1:]
+        + [LEG_SPLIT]
+        + _span(LEG_SPLIT, OUTER, 9)[1:]
+        + _span(OUTER, OUTER + apron, 10)[1:]
     )
     stations = (
         _span(MAIN_START - 3.3, MAIN_START, 15)
@@ -134,7 +140,9 @@ def _fairing(part, underside):
                     if KEEL <= x < OUTER and MAIN_START < s <= (MAIN_END if x < ELBOW else LEG_END):
                         continue
                     part.face(
-                        [previous[i], previous[i + 1], row[i + 1], row[i]], "Ink", reverse=sign < 0
+                        [previous[i], previous[i + 1], row[i + 1], row[i]],
+                        "Porcelain" if x >= LEG_SPLIT else "Ink",
+                        reverse=sign < 0,
                     )
             previous = row
 
@@ -165,6 +173,61 @@ def _roof(part, xs, s0, s1, height):
     part.bridge(*rows, "Seal", False, closed=False)
 
 
+def _leg_edges(x):
+    # The strut needs a wider throat near the belly than at the hinge.
+    return interp(
+        abs(x),
+        [
+            (LEG_SPLIT, 0.04, 0.04),
+            (4.28, 0.055, 0.052),
+            (4.52, 0.15, 0.073),
+            (5.1, 0.55, 0.104),
+            (5.36, 0.62, 0.125),
+            (OUTER, 0.66, 0.139),
+        ],
+    )
+
+
+def _leg_returns(well, side):
+    # The fixed skin and the moving panel share one profile, including the shoulder.
+    xs = sorted(side * x for x in _span(LEG_SPLIT, OUTER, 20))
+    for edge, station, sign in [(0, MAIN_START, 1), (1, LEG_END, -1)]:
+        outer = [(x, _main_floor(x, station), station) for x in xs]
+        seam = [(x, y, s + sign * _leg_edges(x)[edge]) for x, y, s in outer]
+        lip = [(x, y + 0.052, s) for x, y, s in seam]
+        tip = well.row(seam)
+        well.bridge(well.row(outer), tip, "Porcelain", reverse=sign < 0, closed=False)
+        well.bridge(tip, well.row(lip), "Seal", False, reverse=sign < 0, closed=False)
+        well.bridge(
+            well.row(lip),
+            well.row([(x, y + 0.052, s) for x, y, s in outer]),
+            "Panel",
+            reverse=sign < 0,
+            closed=False,
+        )
+
+
+def _hinge_cover(shell, side):
+    # A shallow overlapping cheek follows the door camber, proud at its free lip.
+    rings = []
+    for x in _span(5.12, OUTER - 0.025, 8):
+        u = (x - 5.12) / (OUTER - 0.025 - 5.12)
+        y = _main_floor(x, MAIN_START)
+        h = y - 0.058 + u * 0.032
+        a, b = 36.31 - 0.058 * u, 37.12 + 0.043 * u
+        rings.append(
+            [
+                (side * x, y + 0.003, a),
+                (side * x, h + 0.008, a),
+                (side * x, h, a + 0.012),
+                (side * x, h, b - 0.012),
+                (side * x, h + 0.008, b),
+                (side * x, y + 0.003, b),
+            ]
+        )
+    shell.loft(rings, "Porcelain", reverse=side > 0, smooth=False)
+
+
 def _door(root, well, name, hinge, free, start, end, floor, *, stays_open, mapper=None):
     gap = 0.012
     # Use a straight hinge even where the nose curves away from the line of its pins.
@@ -177,33 +240,64 @@ def _door(root, well, name, hinge, free, start, end, floor, *, stays_open, mappe
     shell = Part(name, pivot)
     free_gap = 0.005 if free == 0 else gap
     edges = sorted((hinge - direction * gap, free + direction * free_gap))
-    xs = _span(*edges, 10)
-    ss = _span(start + (0.046 if forward else gap), end - gap, 14)
-    face = "Skin" if mapper else "Ink"
+    outer = stays_open and mapper is None
+    main = not stays_open and mapper is None
+    xs = _span(*edges, 20 if outer else 10)
+    if outer:
+        _leg_returns(well, direction)
+        _hinge_cover(shell, direction)
+
+    def station(x, s):
+        if not outer:
+            return s
+        a, b = _leg_edges(x)
+        return s + a - (a + b) * (s - start) / (end - start)
+
+    if main:
+        ss = _span(start + gap, LEG_END - gap, 8) + _span(LEG_END - gap, end - gap, 6)[1:]
+    else:
+        ss = _span(start + (0.046 if forward else gap), end - gap, 14)
+    face = "Skin" if mapper else "Porcelain" if outer else "Ink"
     thickness = 0.036 if mapper else 0.055
     front, back = [], []
     for s in ss:
-        row = [(x, floor(x, s), s) for x in xs]
+        # The forward part of the main panel closes below the side stay when the gear
+        # is down. Extending it outboard keeps the strut door clear of the bogie.
+        band = xs
+        if main and s < LEG_END:
+            side = -direction
+            extension = _span(free - side * gap, side * (LEG_SPLIT - gap - SWEEP_GAP), 5)[1:]
+            band = sorted([*xs, *extension])
+        row = [(x, floor(x, s), station(x, s)) for x in band]
         outside = shell.row(row)
         inside = shell.row([(x, h + thickness, s) for x, h, s in row])
         if front:
-            shell.bridge(front[-1], outside, face, closed=False, mapper=mapper)
-            shell.bridge(back[-1], inside, "Inlay", reverse=True, closed=False)
+            span = slice(len(row)) if direction < 0 else slice(-len(row), None)
+            shell.bridge(front[-1][span], outside, face, closed=False, mapper=mapper)
+            shell.bridge(back[-1][span], inside, "Inlay", reverse=True, closed=False)
         front.append(outside)
         back.append(inside)
 
     def border(grid):
-        return (
-            grid[0] + [r[-1] for r in grid[1:]] + grid[-1][-2::-1] + [r[0] for r in grid[-2:0:-1]]
-        )
+        left, right = [], []
+        for i, row in enumerate(grid[1:], start=1):
+            left.append(row[0])
+            right.append(row[-1])
+            if i < len(grid) - 1:
+                step = len(row) - len(grid[i + 1])
+                if step and direction < 0:
+                    right.extend(row[-2 : -2 - step : -1])
+                if step and direction > 0:
+                    left.extend(row[1 : step + 1])
+        return grid[0] + right + grid[-1][-2::-1] + left[-2::-1]
 
     shell.bridge(border(front), border(back), "Seal", False, reverse=True)
 
     # Pressed stiffeners on the inner skin follow the curvature of the door.
     for t in (0.09, 0.35, 0.65, 0.91):
-        s = start + (end - start) * t
         rows = []
         for x in xs[1:-1]:
+            s = station(x, start + (end - start) * t)
             h = floor(x, s) + thickness - 0.002
             rows.append(
                 [
@@ -215,7 +309,7 @@ def _door(root, well, name, hinge, free, start, end, floor, *, stays_open, mappe
             )
         shell.loft(rows, "Alloy", smooth=False)
     for t in (0.22, 0.78) if forward else (0.14, 0.86):
-        s = start + (end - start) * t
+        s = station(hinge, start + (end - start) * t)
         x = hinge - direction * 0.055
         px, py, _ = pivot
         py += (s - start) * rise
@@ -300,7 +394,7 @@ def wheel_wells(root, section, map_skin, underside):
             part,
             "DoorMainLeg" + label,
             edge,
-            corner,
+            side * LEG_SPLIT,
             start,
             step,
             _main_floor,

@@ -44,6 +44,130 @@ function revolved(profile: [number, number][], radius: number, width: number) {
   return new THREE.LatheGeometry(points, 24).rotateZ(-Math.PI / 2);
 }
 
+function occlude(geometry: THREE.BufferGeometry, levels: number[]) {
+  const count = geometry.getAttribute('position').count;
+  const color = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+  for (let i = 0; i < count; i++) {
+    const value = levels[i % levels.length]!;
+    color.setXYZ(i, value, value, value);
+  }
+  return geometry.setAttribute('color', color);
+}
+
+function wheel(radius: number, width: number, main: boolean) {
+  // Mirror the tire section across its center land, keeping the contact radius at full scale.
+  const shoulder: [number, number, number?][] = [
+    [0.43, -0.41, 0.52],
+    [0.54, -0.47],
+    [0.68, -0.5],
+    [0.8, -0.485],
+    [0.9, -0.428],
+    [0.96, -0.353],
+    [0.99, -0.267],
+    [0.994, -0.223],
+    [0.973, -0.21, 0.18],
+    [0.996, -0.197],
+    [1, -0.101],
+    [0.979, -0.088, 0.18],
+    [1, -0.075],
+  ];
+  const profile = [
+    ...shoulder,
+    ...shoulder.toReversed().map(([r, x, light]) => [r, -x, light] as const),
+  ];
+  const tire = revolved(
+    profile.map(([r, x]) => [r, x]),
+    radius,
+    width,
+  );
+  const rim = revolved(
+    [
+      [0, -0.42],
+      [0.33, -0.42],
+      [0.4, -0.46],
+      [0.458, -0.464],
+      [0.458, 0.464],
+      [0.421, 0.476],
+      [0.398, 0.443],
+      [0.378, 0.441],
+      [0.353, 0.323],
+      [0.324, 0.251],
+      [0.187, 0.251],
+      [0.174, 0.36],
+      [0.161, 0.373],
+      [0.15, 0.454],
+      [0.116, 0.489],
+      [0, 0.489],
+    ],
+    radius,
+    width,
+  );
+  const vents = revolved(
+    [
+      [0.339, 0.285],
+      [0.179, 0.285],
+    ],
+    radius,
+    width,
+  );
+  // A radial color ramp keeps occluded grooves legible under diffuse sky light.
+  const rubber = [
+    occlude(
+      tire,
+      profile.map(([, , light]) => light ?? 1),
+    ),
+    occlude(vents, [0.29]),
+  ];
+  if (main) {
+    rubber.push(
+      occlude(
+        revolved(
+          [
+            [0.165, -0.41],
+            [0.185, -0.62],
+            [0.29, -0.62],
+            [0.326, -0.56],
+            [0.326, -0.39],
+          ],
+          radius,
+          width,
+        ),
+        [0.7, 1.3, 1.75, 1.18, 0.75],
+      ),
+    );
+  }
+  const ribs: THREE.BufferGeometry[] = [rim];
+  const hardware: THREE.BufferGeometry[] = [
+    revolved(
+      [
+        [0.168, 0.381],
+        [0.157, 0.436],
+      ],
+      radius,
+      width,
+    ),
+  ];
+  const rib = new THREE.BoxGeometry(width * 0.093, radius * 0.187, radius * 0.035).translate(
+    width * 0.29,
+    radius * 0.262,
+    0,
+  );
+  const nut = new THREE.CylinderGeometry(radius * 0.022, radius * 0.022, width * 0.048, 6)
+    .rotateZ(Math.PI / 2)
+    .translate(width * 0.35, radius * 0.315, 0);
+  const count = main ? 18 : 12;
+  for (let i = 0; i < count; i++) {
+    const angle = (i * Math.PI * 2) / count;
+    ribs.push(rib.clone().rotateX(angle));
+    hardware.push(nut.clone().rotateX(angle));
+  }
+  return {
+    alloy: mergeGeometries(ribs),
+    chrome: mergeGeometries(hardware),
+    rubber: mergeGeometries(rubber),
+  };
+}
+
 // Positions relative to the trunnion, expressed on the left side before mirroring.
 const MAIN_PINS = {
   jack: [0.67, 0.18, 0.69],
@@ -193,64 +317,34 @@ function buildLeg(
   const alloy: THREE.BufferGeometry[] = [link([0, -0.07, 0], [0, 0.19, 0], strut)];
   const rubber: THREE.BufferGeometry[] = [];
   const axlePitch = 1.55;
-  if (main) alloy.push(link([0, 0, -axlePitch], [0, 0, axlePitch], 0.185));
-  const tire = revolved(
-    [
-      [0.43, -0.42],
-      [0.69, -0.5],
-      [0.84, -0.47],
-      [0.96, -0.37],
-      [1, -0.24],
-      [1, 0.24],
-      [0.96, 0.37],
-      [0.84, 0.47],
-      [0.69, 0.5],
-      [0.43, 0.42],
-    ],
-    radius,
-    width,
-  );
-  const rim = revolved(
-    [
-      [0, -0.49],
-      [0.16, -0.49],
-      [0.17, -0.31],
-      [0.33, -0.31],
-      [0.37, -0.47],
-      [0.46, -0.47],
-      [0.46, 0.47],
-      [0.37, 0.47],
-      [0.33, 0.31],
-      [0.17, 0.31],
-      [0.16, 0.49],
-      [0, 0.49],
-    ],
-    radius,
-    width,
-  );
-  const lug = new THREE.CylinderGeometry(radius * 0.042, radius * 0.042, width * 0.09, 6).rotateZ(
-    Math.PI / 2,
-  );
+  if (main) {
+    alloy.push(link([0, 0, -axlePitch], [0, 0, axlePitch], 0.185));
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        const hose = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.14, 0.09, 0),
+          new THREE.Vector3(side * 0.23, 0.39, end * 0.32),
+          new THREE.Vector3(side * 0.29, 0.27, end * 1.22),
+          new THREE.Vector3(side * 0.4, 0.16, end * axlePitch),
+        ]);
+        rubber.push(occlude(new THREE.TubeGeometry(hose, 8, 0.022, 6), [0.66]));
+      }
+    }
+  }
+  const parts = wheel(radius, width, main);
   for (const z of main ? [-axlePitch, 0, axlePitch] : [0]) {
     const spacing = main ? (z === 0 ? 1.47 : 1.4) : 0.75;
     const half = spacing / 2;
     alloy.push(link([-half, 0, z], [half, 0, z], strut * 0.65));
     for (const x of [-half, half]) {
-      rubber.push(tire.clone().translate(x, 0, z));
-      alloy.push(rim.clone().translate(x, 0, z));
-      const face = x + Math.sign(x) * width * 0.34;
-      for (let i = 0; i < 8; i++) {
-        const angle = (i * Math.PI) / 4;
-        chrome.push(
-          lug
-            .clone()
-            .translate(
-              face,
-              Math.cos(angle) * radius * 0.255,
-              z + Math.sin(angle) * radius * 0.255,
-            ),
-        );
-      }
+      const mount = (part: THREE.BufferGeometry) =>
+        part
+          .clone()
+          .rotateY(x < 0 ? Math.PI : 0)
+          .translate(x, 0, z);
+      rubber.push(mount(parts.rubber));
+      alloy.push(mount(parts.alloy));
+      chrome.push(mount(parts.chrome));
     }
   }
 
@@ -331,8 +425,9 @@ export function createAirbusLandingGear(bag: DisposableBag): THREE.Group {
   const materials = {
     alloy: finish('GearAlloy', 0x969fa6, 0.49, 0.41),
     chrome: finish('GearPiston', 0xe4e9ee, 0.88, 0.17),
-    rubber: finish('GearRubber', 0x282a30, 0.02, 0.81),
+    rubber: finish('GearRubber', 0x27292d, 0.01, 0.71),
   };
+  materials.rubber.vertexColors = true;
   const root = new THREE.Group();
   root.name = 'LandingGear';
   const nose = buildLeg(bag, materials, false);
