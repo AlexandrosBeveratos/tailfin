@@ -55,24 +55,24 @@ pnpm dev
 
 轻点按键微调姿态，长按持续转弯或改变俯仰角。松开后飞机自动回平。要保持当前姿态，可在**飞行**中关闭**自动回平**。
 
-| 操作              | 键盘与鼠标                                            | 标准手柄                                                |
-| ----------------- | ----------------------------------------------------- | ------------------------------------------------------- |
-| 抬头 / 低头       | <kbd>W</kbd> <kbd>S</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> | <kbd>LS</kbd> <kbd>↓</kbd> <kbd>↑</kbd>                 |
-| 向左 / 向右滚转   | <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> | <kbd>LS</kbd> <kbd>←</kbd> <kbd>→</kbd>                 |
-| 向左 / 向右偏航   | <kbd>Q</kbd> <kbd>E</kbd>                             | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>←</kbd> <kbd>→</kbd> |
-| 加油门 / 收油门   | <kbd>=</kbd> <kbd>-</kbd>                             | <kbd>RT</kbd> <kbd>LT</kbd>                             |
-| 姿态回平          | <kbd>L</kbd>                                          | —                                                       |
-| 自动驾驶          | <kbd>P</kbd>                                          | <kbd>A</kbd>                                            |
-| A350、C-17 起落架 | <kbd>G</kbd>                                          | <kbd>X</kbd>                                            |
-| 襟翼              | <kbd>X</kbd>                                          | <kbd>B</kbd>                                            |
-| C-17 空投物资     | <kbd>V</kbd>                                          | <kbd>D-pad</kbd> <kbd>↓</kbd>                           |
-| 切换机位          | <kbd>1–7</kbd>                                        | <kbd>Y</kbd>                                            |
-| 环顾四周          | <kbd>拖动</kbd>                                       | <kbd>RS</kbd>                                           |
-| 重置              | <kbd>R</kbd>                                          | —                                                       |
+| 操作            | 键盘与鼠标                                            | 标准手柄                                                |
+| --------------- | ----------------------------------------------------- | ------------------------------------------------------- |
+| 抬头 / 低头     | <kbd>W</kbd> <kbd>S</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> | <kbd>LS</kbd> <kbd>↓</kbd> <kbd>↑</kbd>                 |
+| 向左 / 向右滚转 | <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> | <kbd>LS</kbd> <kbd>←</kbd> <kbd>→</kbd>                 |
+| 向左 / 向右偏航 | <kbd>Q</kbd> <kbd>E</kbd>                             | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>←</kbd> <kbd>→</kbd> |
+| 加油门 / 收油门 | <kbd>=</kbd> <kbd>-</kbd>                             | <kbd>RT</kbd> <kbd>LT</kbd>                             |
+| 姿态回平        | <kbd>L</kbd>                                          | —                                                       |
+| 自动驾驶        | <kbd>P</kbd>                                          | <kbd>A</kbd>                                            |
+| 起落架          | <kbd>G</kbd>                                          | <kbd>X</kbd>                                            |
+| 襟翼            | <kbd>X</kbd>                                          | <kbd>B</kbd>                                            |
+| 专属动画        | <kbd>V</kbd>                                          | <kbd>D-pad</kbd> <kbd>↓</kbd>                           |
+| 切换机位        | <kbd>1–7</kbd>                                        | <kbd>Y</kbd>                                            |
+| 环顾四周        | <kbd>拖动</kbd>                                       | <kbd>RS</kbd>                                           |
+| 重置            | <kbd>R</kbd>                                          | —                                                       |
 
 后拉左摇杆（LS）抬头，前推低头。右摇杆（RS）控制视角。驾驶固定起落架机型时，起落架快捷键也可以调整襟翼。
 
-驾驶 **C-17** 时，按一次 <kbd>V</kbd> 或手柄十字键下，飞机会分两列投下 12 托救援物资。自动驾驶时，镜头跟随空投过程，结束后回到原机位。物资会继续下降。空中距飞机超过 12 公里，或落地满 30 秒后，物资在离开视野时回收。按 <kbd>Space</kbd> 暂停，拖动、缩放取景，再按一次继续。飞行中切换机位会结束跟拍，也可以在**飞行**中关闭**自动跟拍**。留在驾驶舱时，自动驾驶面板两侧的小屏会显示舱门、跳板状态和剩余托数。
+在**飞行 → 快捷键**中查看当前机型支持的操作。例如，驾驶 **C-17** 时，按 <kbd>V</kbd> 或手柄十字键下即可分两列投下 12 托救援物资。自动驾驶时，镜头跟随空投过程，结束后回到原机位。物资会继续下降。空中距飞机超过 12 公里，或落地满 30 秒后，物资在离开视野时回收。按 <kbd>Space</kbd> 暂停，拖动、缩放取景，再按一次继续。飞行中切换机位会结束跟拍，也可以在**飞行**中关闭**自动跟拍**。留在驾驶舱时，自动驾驶面板两侧的小屏会显示舱门、跳板状态和剩余托数。
 
 - **机位**　<kbd>1</kbd>–<kbd>5</kbd> 切换机内外视角，<kbd>6</kbd> 地标特写，<kbd>7</kbd> 地标跟拍。拖动鼠标环顾四周，用滚轮缩放。
 - **环境**　<kbd>M</kbd> 切换天气，<kbd>T</kbd> 切换时段。在**天气与时间**里还可以减弱闪电亮度。
@@ -101,10 +101,10 @@ pnpm dev
 
 ## Star 历史
 
-<a href="https://star-history.dera.page/felixpy/tailfin">
+<a href="https://www.star-history.com/?repos=felixpy%2Ftailfin">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=felixpy/tailfin&type=date&theme=dark&legend=top-left">
-    <img src="https://star-history.dera.page/svg?repos=felixpy/tailfin&type=date&legend=top-left" alt="Tailfin 的 GitHub Star 增长趋势" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=felixpy/tailfin&type=date&theme=dark&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=felixpy/tailfin&type=date&legend=top-left" alt="Tailfin 的 GitHub Star 增长趋势" width="100%">
   </picture>
 </a>
 

@@ -63,16 +63,16 @@ Tap to make small corrections. Hold to keep turning or pitching. When you let go
 | Increase / decrease throttle | <kbd>=</kbd> <kbd>-</kbd>                             | <kbd>RT</kbd> <kbd>LT</kbd>                             |
 | Level aircraft               | <kbd>L</kbd>                                          | —                                                       |
 | Autopilot                    | <kbd>P</kbd>                                          | <kbd>A</kbd>                                            |
-| Landing gear (A350, C-17)    | <kbd>G</kbd>                                          | <kbd>X</kbd>                                            |
+| Landing gear                 | <kbd>G</kbd>                                          | <kbd>X</kbd>                                            |
 | Flaps                        | <kbd>X</kbd>                                          | <kbd>B</kbd>                                            |
-| Airdrop supplies (C-17)      | <kbd>V</kbd>                                          | <kbd>D-pad</kbd> <kbd>↓</kbd>                           |
+| Aircraft-specific animation  | <kbd>V</kbd>                                          | <kbd>D-pad</kbd> <kbd>↓</kbd>                           |
 | Change view                  | <kbd>1–7</kbd>                                        | <kbd>Y</kbd>                                            |
 | Look around                  | <kbd>Drag</kbd>                                       | <kbd>RS</kbd>                                           |
 | Reset                        | <kbd>R</kbd>                                          | —                                                       |
 
 Pull the left stick (LS) back to raise the nose. Push it forward to lower the nose. Use the right stick (RS) to look around. On fixed-gear aircraft the landing gear shortcuts also cycle the flaps.
 
-On the **C-17**, press <kbd>V</kbd> or D-pad down once to drop twelve relief bundles. On autopilot, the camera follows the drop and returns to your view. The loads keep falling after the shot. Once out of view, they clear beyond 12 km from the aircraft or after 30 seconds on the ground. Press <kbd>Space</kbd> to pause, then drag or zoom to frame a photo. Resume with <kbd>Space</kbd>. Changing the view in flight ends the tracking shot. For a fixed camera, turn off **Follow aircraft actions** in **Flight**. In the cockpit, the small displays beside the autopilot panel show the door, ramp and bundles left on board.
+Open **Flight → Shortcuts** to see which controls your aircraft supports. On the **C-17**, for example, <kbd>V</kbd> or D-pad down drops twelve relief bundles. On autopilot, the camera follows the drop and returns to your view. The loads keep falling after the shot. Once out of view, they clear beyond 12 km from the aircraft or after 30 seconds on the ground. Press <kbd>Space</kbd> to pause, then drag or zoom to frame a photo. Resume with <kbd>Space</kbd>. Changing the view in flight ends the tracking shot. For a fixed camera, turn off **Follow aircraft actions** in **Flight**. In the cockpit, the small displays beside the autopilot panel show the door, ramp and bundles left on board.
 
 - **Camera** · <kbd>1</kbd>–<kbd>5</kbd> aircraft views, <kbd>6</kbd> landmark lens, <kbd>7</kbd> landmark chase. Drag to look around and scroll to zoom.
 - **Conditions** · <kbd>M</kbd> changes weather and <kbd>T</kbd> changes time. **Weather & time** lets you soften lightning flashes.
@@ -101,10 +101,10 @@ Thank you to everyone who builds, tests and translates Tailfin.
 
 ## Star History
 
-<a href="https://star-history.dera.page/felixpy/tailfin">
+<a href="https://www.star-history.com/?repos=felixpy%2Ftailfin">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=felixpy/tailfin&type=date&theme=dark&legend=top-left">
-    <img src="https://star-history.dera.page/svg?repos=felixpy/tailfin&type=date&legend=top-left" alt="GitHub stars over time for Tailfin" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=felixpy/tailfin&type=date&theme=dark&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=felixpy/tailfin&type=date&legend=top-left" alt="GitHub stars over time for Tailfin" width="100%">
   </picture>
 </a>
 
