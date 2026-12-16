@@ -10,6 +10,15 @@ export interface PaintScheme {
 }
 
 export const LIVERIES = {
+  ash: {
+    name: 'Air Mobility',
+    base: '#777f87',
+    shadow: '#32393f',
+    stripe: '#4d575e',
+    trim: '#d19a36',
+    foil: '#ebc36c',
+    motif: 'chevron',
+  },
   cobalt: {
     name: 'Cobalt Sprint',
     base: '#16316b',

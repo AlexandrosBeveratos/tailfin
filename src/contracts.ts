@@ -1,3 +1,4 @@
+import type { AircraftActionControls, AircraftActionSound } from '@/gameplay/aircraft-action';
 import type { AircraftId } from '@/config/fleet.catalog';
 import type { AircraftFinish } from '@/config/liveries.catalog';
 import type { CloudBudget, QualityMode, QualityStatus } from '@engine/core/flight-quality';
@@ -142,6 +143,7 @@ export type TurnResponse = 'gentle' | 'standard' | 'quick';
 export interface FlightSettings {
   turnResponse: TurnResponse;
   autoLevel: boolean;
+  actionCamera: boolean;
   atlasWeather: boolean;
   reduceFlashes: boolean;
   effectsVolume: number;
@@ -257,6 +259,7 @@ export interface AtmosphereUpdateInput {
   elapsed: number;
   camera: THREE.PerspectiveCamera;
   aircraftPos: THREE.Vector3;
+  shadowFocus?: THREE.Vector3 | undefined;
   aircraftVel: THREE.Vector3;
   attitude: THREE.Quaternion;
   cameraMode: CameraMode;
@@ -278,6 +281,7 @@ export interface AtmosphereCloudsHandle {
   readonly applyAerialPerspective: AerialPerspectiveApplyFn;
   readonly sampleCloudShadow: CloudShadowSampleFn;
   readonly sampleCloudReflection: CloudReflectionSampleFn;
+  readonly reflectSky: (at: THREE.Node<'vec3'>, ray: THREE.Node<'vec3'>) => THREE.Node<'vec3'>;
   createVolumetricCloudCompositeNode(
     sceneColorNode: THREE.Node<'vec4'>,
     sceneDepthNode: THREE.TextureNode,
@@ -300,6 +304,7 @@ export interface AtmosphereCloudsHandle {
   getSunColor(): THREE.Color;
   getSkyColor(): THREE.Color;
   getWindStrength(): number;
+  readonly windVelocity: { readonly x: number; readonly z: number };
   update(input: AtmosphereUpdateInput): void;
   dispose(): void;
 }
@@ -412,6 +417,7 @@ export interface FlightAudioHandle {
     aircraft: AircraftId | null,
     front: number,
     selectedFlaps: number,
+    action?: AircraftActionSound,
   ): void;
   dispose(): void;
 }
@@ -484,7 +490,7 @@ export interface FinishPreview {
   dispose(): void;
 }
 
-export interface FlightRuntime extends FlightCommands {
+export interface FlightRuntime extends FlightCommands, AircraftActionControls {
   startCourse(course: import('@/gameplay/timed-course').TimedCourse): void;
   getActivity(): import('@/gameplay/session').SessionStatus;
   endActivity(): void;

@@ -187,6 +187,34 @@ async function inspect(cdp) {
         );
       }
       console.log('PASS', id, shots.length, 'camera checks');
+      const action = FLEET[id].action;
+      if (!action) {
+        assert.equal(await run("window.__STAGE__.call('getAircraftAction')"), null);
+        assert.equal(await run("window.__STAGE__.call('triggerAircraftAction')"), false);
+        return;
+      }
+      const result = await run(`(async()=>{
+        const stage=window.__STAGE__;
+        const state=()=>stage.call('getAircraftAction');
+        stage.call('setAutopilot',true);
+        stage.call('setActionCamera',true);
+        const started=stage.call('triggerAircraftAction');
+        await stage.stepFrame(1/60);
+        const active=state();
+        const repeated=stage.call('triggerAircraftAction');
+        await stage.stepFrame(0);
+        const paused=state();
+        stage.call('setShot',${JSON.stringify(shots[0].id)});
+        await stage.stepFrame(1/60);
+        return {started,active,repeated,paused,override:state()};
+      })()`);
+      assert.equal(result.started, true);
+      assert.equal(result.repeated, false);
+      assert(result.active.following && result.active.busy && result.active.elapsedSeconds > 0);
+      assert.deepEqual(result.paused, result.active);
+      assert(!result.override.following && result.override.busy);
+      assert(result.override.elapsedSeconds > result.active.elapsedSeconds);
+      console.log('PASS', id, action, 'trigger, lockout, pause and camera override');
     } catch (error) {
       const after = await run("window.__STAGE__?.call('getMetrics')?.aircraft").catch(
         () => undefined,

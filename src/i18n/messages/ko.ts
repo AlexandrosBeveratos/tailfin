@@ -178,6 +178,12 @@ export const messages = {
     survey: '명소 확대',
     formation: '명소 추적',
   },
+  action: {
+    airdrop: '보급품 투하',
+    airdropBusy: '투하 중',
+    camera: '동작 추적 카메라',
+    autopilot: '자동 조종 시',
+  },
   keys: {
     title: '단축키',
     keyboard: '키보드 및 마우스',
@@ -296,6 +302,7 @@ export const messages = {
   },
   hangar: {
     piston: '단발 피스톤기',
+    transport: '대형 수송기',
     widebody: '쌍발 광동체 여객기',
     exterior: '기체 외부',
     span: '날개 폭',

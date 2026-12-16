@@ -181,6 +181,12 @@ export const messages = {
     survey: 'Primo piano',
     formation: 'Sorvolo',
   },
+  action: {
+    airdrop: 'Lancia aiuti',
+    airdropBusy: 'Lancio in corso',
+    camera: 'Segui le azioni con la camera',
+    autopilot: 'Con pilota automatico',
+  },
   keys: {
     title: 'Scorciatoie',
     keyboard: 'Tastiera e mouse',
@@ -300,6 +306,7 @@ export const messages = {
   },
   hangar: {
     piston: 'Monomotore a pistoni',
+    transport: 'Trasporto pesante',
     widebody: 'Bimotore a fusoliera larga',
     exterior: 'Esterno',
     span: 'Apertura alare',

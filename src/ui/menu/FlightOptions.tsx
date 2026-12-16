@@ -1,4 +1,4 @@
-import { APP_KEYS, keycap } from '@/config/flight-controls';
+import { APP_KEYS, FLIGHT_KEYS, STANDARD_PAD, keycap } from '@/config/flight-controls';
 import { messages } from '@/i18n/messages/en';
 import { useUi } from '@/i18n/LanguageProvider';
 import { useFlightContext } from '@engine/core/FlightContext';
@@ -30,8 +30,15 @@ export interface OptionProps {
   params: FlightSettings;
   telemetry: FlightTelemetry;
 }
-export function FlightOptions({ params: p, telemetry: f, handle: h }: OptionProps) {
+export function FlightOptions({
+  params: p,
+  telemetry: f,
+  handle: h,
+  close,
+}: OptionProps & { close: () => void }) {
   const { t, format } = useUi();
+  const action = FLEET[p.aircraft].action;
+  const actionBusy = action && h.getAircraftAction()?.busy;
   const gear = FLEET[p.aircraft].retractableGear ? h.getGearState() : null;
   const [showKeys, setShowKeys] = useState(false);
   const shots = CAMERA_SHOTS.filter(({ mode }) => supportsCamera(p.aircraft, mode));
@@ -75,6 +82,7 @@ export function FlightOptions({ params: p, telemetry: f, handle: h }: OptionProp
         {showKeys && (
           <FlightShortcuts
             retractable={gear !== null}
+            action={action}
             shots={shots}
             getGamepadConnected={h.getGamepadConnected}
             dismiss={() => setShowKeys(false)}
@@ -163,6 +171,24 @@ export function FlightOptions({ params: p, telemetry: f, handle: h }: OptionProp
               onChange={h.toggleGear}
             />
           )}
+          {action && (
+            <Button
+              className="tf-action tf-secondary"
+              disabled={!!actionBusy}
+              onClick={() => {
+                if (h.triggerAircraftAction()) close();
+              }}
+            >
+              {t(actionBusy ? `action.${action}Busy` : `action.${action}`)}
+              {!actionBusy && (
+                <kbd>
+                  {h.getGamepadConnected()
+                    ? STANDARD_PAD.aircraftAction.name
+                    : keycap(FLIGHT_KEYS.aircraftAction)}
+                </kbd>
+              )}
+            </Button>
+          )}
         </div>
         <div className="tf-field">
           <span>{t('flight.rate')}</span>
@@ -202,6 +228,17 @@ export function FlightOptions({ params: p, telemetry: f, handle: h }: OptionProp
             );
           })}
         </RadioGroup>
+        {action && (
+          <Toggle
+            label={t('action.camera')}
+            checked={p.actionCamera}
+            detail={t('action.autopilot')}
+            onChange={(enabled) => {
+              preferences.actionCamera.write(enabled);
+              h.setActionCamera(enabled);
+            }}
+          />
+        )}
         {chrome && (
           <Toggle
             checked={chrome.hudVisible}

@@ -87,6 +87,7 @@ export class VolumetricCloudTemporalNode extends THREE.Node<'vec4'> {
   private readonly _rawCloudTexNode: THREE.TextureNode;
   private readonly _rawMetaTexNode: THREE.TextureNode;
   private readonly _prevAccumTexNode: THREE.TextureNode;
+  private readonly _prevDistanceTexNode: THREE.TextureNode;
   private readonly _resolvedTexNode: THREE.TextureNode;
 
   private _rendererState: SavedRendererState | null = null;
@@ -122,11 +123,17 @@ export class VolumetricCloudTemporalNode extends THREE.Node<'vec4'> {
     this._rawRT.textures[0]!.name = 'VolumetricClouds.rawColor';
     this._rawRT.textures[1]!.name = 'VolumetricClouds.rawMeta';
 
-    this._accumReadRT = new THREE.RenderTarget(1, 1, rtOpts);
-    this._accumReadRT.texture.name = 'VolumetricClouds.accumA';
-
-    this._accumWriteRT = new THREE.RenderTarget(1, 1, rtOpts);
-    this._accumWriteRT.texture.name = 'VolumetricClouds.accumB';
+    const historyTarget = (key: string) => {
+      const rt = new THREE.RenderTarget(1, 1, { ...rtOpts, count: 2 });
+      rt.texture.name = 'VolumetricClouds.accum' + key;
+      const distance = rt.textures[1]!;
+      distance.name = 'VolumetricClouds.distance' + key;
+      distance.format = THREE.RedFormat;
+      distance.type = THREE.UnsignedByteType;
+      return rt;
+    };
+    this._accumReadRT = historyTarget('A');
+    this._accumWriteRT = historyTarget('B');
 
     this._rawMaterial = new THREE.NodeMaterial();
     this._rawMaterial.name = 'VolumetricClouds.RaymarchPass';
@@ -139,6 +146,7 @@ export class VolumetricCloudTemporalNode extends THREE.Node<'vec4'> {
     this._rawCloudTexNode = texture(this._rawRT.textures[0]);
     this._rawMetaTexNode = texture(this._rawRT.textures[1]);
     this._prevAccumTexNode = texture(this._accumReadRT.texture);
+    this._prevDistanceTexNode = texture(this._accumReadRT.textures[1]);
 
     this._resolvedTexNode = passTexture(
       this as unknown as THREE.PassNode,
@@ -176,6 +184,7 @@ export class VolumetricCloudTemporalNode extends THREE.Node<'vec4'> {
       this._rawCloudTexNode,
       this._rawMetaTexNode,
       this._prevAccumTexNode,
+      this._prevDistanceTexNode,
       this._sceneDepthNode.r,
     );
 
@@ -254,6 +263,7 @@ export class VolumetricCloudTemporalNode extends THREE.Node<'vec4'> {
     this._quadMesh.render(renderer);
 
     this._prevAccumTexNode.value = this._accumReadRT.texture;
+    this._prevDistanceTexNode.value = this._accumReadRT.textures[1]!;
     this._quadMesh.material = this._resolveMaterial;
     this._quadMesh.name = 'VolumetricClouds.TemporalResolve';
     renderer.setRenderTarget(this._accumWriteRT);

@@ -63,9 +63,11 @@ export function buildCloudCompositeNode(params: {
 
       const cloudMask = smoothstep(float(2.5), float(5.8), sceneDist);
       const finalT = mix(float(1.0), clamp(upsampled.a, float(0.0), float(1.0)), cloudMask);
-      const finalRadiance = crispCloudRgb.mul(cloudMask);
-
-      outRgb.assign(outRgb.mul(finalT).add(finalRadiance));
+      // Scene alpha records the background fraction under fine foreground
+      // geometry. Attenuate *both* terms, or a sunlit line goes black when
+      // the background becomes an opaque cloud.
+      const cloudy = outRgb.mul(finalT).add(crispCloudRgb.mul(cloudMask));
+      outRgb.assign(mix(outRgb, cloudy, sceneCol.a));
 
       If(
         u.uLocalInCloud

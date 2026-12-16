@@ -1,3 +1,4 @@
+import type { AircraftActionId } from '@/config/fleet.catalog';
 import { useSyncExternalStore } from 'react';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { Gamepad2, Keyboard } from 'lucide-react';
@@ -16,6 +17,7 @@ function watchGamepads(notify: () => void) {
 
 interface ShortcutProps {
   retractable: boolean;
+  action?: AircraftActionId | null;
   shots: readonly { id: number }[];
   getGamepadConnected: () => boolean;
   dismiss: () => void;
@@ -23,6 +25,7 @@ interface ShortcutProps {
 
 export function FlightShortcuts({
   retractable,
+  action,
   shots,
   getGamepadConnected,
   dismiss,
@@ -30,19 +33,19 @@ export function FlightShortcuts({
   const { t } = useUi();
   const connected = useSyncExternalStore(watchGamepads, getGamepadConnected);
   const keyboard = [
-    ...flightShortcuts(retractable),
+    ...flightShortcuts(retractable, action),
     [t('keys.drag'), 'keys.look'],
     [t('keys.scroll'), 'keys.zoom'],
     [shots.map(({ id }) => id).join(' '), 'keys.views'],
     ...appShortcuts(),
   ] as const;
-  const gamepad = gamepadShortcuts(retractable);
+  const gamepad = gamepadShortcuts(retractable, action);
   function bindings(rows: typeof keyboard | typeof gamepad) {
     return (
       <dl className="tf-keys">
-        {rows.map(([key, action]) => (
-          <div key={action}>
-            <dt>{t(action)}</dt>
+        {rows.map(([key, label]) => (
+          <div key={label}>
+            <dt>{t(label)}</dt>
             <dd>
               <kbd>{key}</kbd>
             </dd>

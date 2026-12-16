@@ -20,7 +20,8 @@ describe('Flight plans', () => {
     expect(tracks.totalFrames).toBe(Math.round(plan.duration * 60));
     const opening = tracks.instantByFrame.get(0);
     expect(opening.some((cue) => cue.call === 'setAircraft')).toBe(true);
-    expect(opening.find((cue) => cue.call === 'overfly')?.spanMeters).toBeGreaterThanOrEqual(920);
+    const take = opening.find(({ call }) => call === 'overfly' || call === 'teleportToLocation');
+    expect(take?.spanMeters).toBeGreaterThanOrEqual(920);
 
     let aircraft = DEFAULT_AIRCRAFT;
     const checkShot = (shot) => {
@@ -28,17 +29,20 @@ describe('Flight plans', () => {
       expect(mode).toBeDefined();
       expect(supportsCamera(aircraft, mode), aircraft + ' / ' + mode).toBe(true);
     };
+    const actions = [];
     checkShot(plan.initialShot);
     for (const [, cues] of [...tracks.instantByFrame].toSorted(([a], [b]) => a - b)) {
       for (const { shot, call, args } of cues) {
         if (shot !== undefined) checkShot(shot);
         if (call === 'setAircraft') aircraft = args[0];
         expect(Object.hasOwn(FLEET, aircraft), aircraft).toBe(true);
+        if (call === 'triggerAircraftAction') actions.push(aircraft);
         if (call !== 'overfly') continue;
         expect(findLandmarkById(args[0]), args[0]).toBeDefined();
         if (args[1] !== undefined) checkShot(args[1]);
       }
     }
+    for (const id of actions) expect(FLEET[id].action, id).toBeTruthy();
   });
   it('accepts the built-in tour and every registered aircraft, region, camera and weather preset', () => {
     expect(parsePlan(SCENE_PRESETS.tailfin)).toEqual(SCENE_PRESETS.tailfin);
@@ -59,6 +63,8 @@ describe('Flight plans', () => {
       { call: 'setAircraft', args: [{}] },
       { call: 'setWeather', args: ['unknown'] },
       { call: 'overfly', args: ['lofoten-islands', 9] },
+      { call: 'triggerAircraftAction', args: ['airdrop'] },
+      { call: 'setActionCamera', args: ['yes'] },
       { args: ['a'], shot: 2 },
       { shot: 1.5 },
       { orbit: [1] },

@@ -23,6 +23,7 @@ function controls() {
     onSelectCameraMode: vi.fn<Bindings['onSelectCameraMode']>(),
     onToggleAutopilot: vi.fn<Bindings['onToggleAutopilot']>(),
     onCycleFlaps: vi.fn<Bindings['onCycleFlaps']>(),
+    onAircraftAction: vi.fn<NonNullable<Bindings['onAircraftAction']>>(),
     onPointerDrag: vi.fn<Bindings['onPointerDrag']>(),
     onWheelZoom: vi.fn<Bindings['onWheelZoom']>(),
   };
@@ -85,6 +86,58 @@ describe('flight input sampling', () => {
       throttleAxis: -1,
     });
     expect(readManualFlightAxes(keys('KeyA', 'KeyD')).rollAxis).toBe(0);
+  });
+
+  it('accepts one aircraft action per live key press and preserves paste', () => {
+    const { input, key, actions, events, pause, transferControl } = controls();
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
+      events.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyV', [modifier]: true }));
+    }
+    pause(true);
+    key('keydown', 'KeyV');
+    pause(false);
+    transferControl(false);
+    key('keydown', 'KeyV');
+    transferControl(true);
+    expect(actions.onAircraftAction).not.toHaveBeenCalled();
+    key('keydown', 'KeyV');
+    key('keydown', 'KeyV', true);
+    key('keyup', 'KeyV');
+    expect(actions.onAircraftAction).toHaveBeenCalledTimes(1);
+    expect(input.sampleKeys(1 / 60).size).toBe(0);
+    input.dispose();
+  });
+
+  it('separates D-pad down from pitch and rejects held, paused and diagonal wake-ups', () => {
+    const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+    const device = { index: 0, connected: true, mapping: 'standard', axes: [0, -1], buttons };
+    vi.stubGlobal('navigator', { getGamepads: () => [device] });
+    const { input, actions, pause } = controls();
+    const sample = (...pressed: number[]) => {
+      buttons.forEach((button, i) => {
+        button.pressed = pressed.includes(i);
+      });
+      return input.sampleGamepad();
+    };
+    expect(sample(13).pitchAxis).toBe(-1);
+    sample(13);
+    sample();
+    expect(sample(13, 14).rudderAxis).toBe(-1);
+    sample(13);
+    sample();
+    pause(true);
+    sample(13);
+    pause(false);
+    sample(13);
+    sample();
+    expect(actions.onAircraftAction).not.toHaveBeenCalled();
+    device.axes[1] = 1;
+    expect(sample(13, 4)).toMatchObject({ pitchAxis: 1, rudderAxis: -1 });
+    sample(13);
+    sample();
+    sample(13);
+    expect(actions.onAircraftAction).toHaveBeenCalledTimes(2);
+    input.dispose();
   });
 
   it('samples simultaneous taps on the physical pitch, roll and throttle keys once', () => {

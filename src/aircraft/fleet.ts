@@ -34,7 +34,11 @@ export function createFleet({ disposables, renderer, ...environment }: FleetOpti
     const aircraft = await loadAirframe(id, bag, environment, progress);
     const { frame } = aircraft;
     if (bag.isDisposed) throw new Error('Aircraft released before paint');
-    const paint = bindPaint(frame.exterior, frame.rig, bag);
+    const paintBody = bindPaint(frame.exterior, frame.rig, bag);
+    function paint(finish: AircraftFinish) {
+      paintBody(finish);
+      frame.action?.paint?.(finish);
+    }
     paint(getFinish(id));
     bag.add(() => covers.delete(id));
     return { ...aircraft, paint };
@@ -84,8 +88,11 @@ export function createFleet({ disposables, renderer, ...environment }: FleetOpti
       if (active?.id === modelId) return true;
       frame.activate?.();
       flight.attachAircraft(frame.root, modelId);
+      active?.frame.action?.reset();
+      active?.frame.action?.world.removeFromParent();
       active?.frame.root.removeFromParent();
       group.add(frame.root);
+      if (frame.action) group.add(frame.action.world);
       active?.lease.release();
       active = { id: modelId, frame, lease };
       return true;
@@ -176,6 +183,9 @@ export function createFleet({ disposables, renderer, ...environment }: FleetOpti
 
   return {
     group,
+    get action() {
+      return active?.frame.action;
+    },
     preload,
     select,
     getFinish,

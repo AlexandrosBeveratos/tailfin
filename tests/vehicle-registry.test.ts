@@ -100,6 +100,16 @@ describe('aircraft runtime registry', () => {
     expect(createAirbusDisplays).not.toHaveBeenCalled();
   });
 
+  it('rejects a flight menu action that the assembled aircraft cannot perform', async () => {
+    const bag = new DisposableBag();
+    const root = new THREE.Group();
+    vi.spyOn(AIRCRAFT_MODULES['c-17'], 'load').mockResolvedValueOnce({
+      assemble: async () => ({ root, exterior: root, rig: { surfaces: new Map() } }),
+    });
+    await expect(loadAirframe('c-17', bag, environment())).rejects.toThrow('action does not match');
+    bag.dispose();
+  });
+
   it('does not start loading assets after teardown and suppresses progress from late decodes', async () => {
     const bag = new DisposableBag();
     const env = environment();

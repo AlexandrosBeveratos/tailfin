@@ -181,6 +181,12 @@ export const messages = {
     survey: 'Крупный план',
     formation: 'Пролёт',
   },
+  action: {
+    airdrop: 'Сбросить груз',
+    airdropBusy: 'Идёт сброс груза',
+    camera: 'Следить за действием',
+    autopilot: 'На автопилоте',
+  },
   keys: {
     title: 'Команды',
     keyboard: 'Клавиатура и мышь',
@@ -300,6 +306,7 @@ export const messages = {
   },
   hangar: {
     piston: 'Одномоторный поршневой',
+    transport: 'Тяжёлый транспортный самолёт',
     widebody: 'Двухдвигательный широкофюзеляжный',
     exterior: 'Снаружи',
     span: 'Размах крыла',

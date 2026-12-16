@@ -1,20 +1,7 @@
 import type { ViewportControlStore } from '@engine/core/viewport-controls';
 import { precompileSceneAsync, yieldToMain } from '@engine/three/asset-loader';
 import type { ThreeWebGPUContext, ThreeWebGPUController } from '@engine/three/ThreeWebGPUViewport';
-import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
-import { fxaa } from 'three/examples/jsm/tsl/display/FXAANode.js';
-import {
-  convert,
-  convertToTexture,
-  max,
-  mix,
-  pass,
-  renderOutput,
-  screenSize,
-  screenUV,
-  vec2,
-  vec4,
-} from 'three/tsl';
+import { createFlightPipeline } from './flight-pipeline';
 import * as THREE from 'three/webgpu';
 import { createAtmosphereClouds } from '@/atmosphere/atmosphere-system';
 import { createFlightAudio } from '@/audio/flight-audio';
@@ -96,6 +83,7 @@ export async function createFlight(
     params,
     sampleElevation: (x, z) => terrain.sampleElevation(x, z),
     sampleCloudDensity: atmosphere.sampleCloudDensityCPU,
+    reflectSky: atmosphere.reflectSky,
     getSatelliteMapSource: () => terrain.getSatelliteMapSource(),
   });
   scene.add(fleet.group);
@@ -142,9 +130,32 @@ export async function createFlight(
     callbacks?.onParamsSync?.({ aircraft: initialAircraft, cameraMode: params.cameraMode });
   }
 
+  function triggerAircraftAction() {
+    if (disposables.isDisposed || session.controlled !== aircraft) return false;
+    return fleet.action?.trigger(params.actionCamera && params.autopilot) ?? false;
+  }
+  function releaseView() {
+    if (!fleet.action?.following) return;
+    fleet.action.releaseView();
+    atmosphere.resetTemporalHistory?.();
+  }
+  function inspectAction(apply: (action: NonNullable<typeof fleet.action>) => void) {
+    if (!fleet.action?.following) return false;
+    if (!viewportControls.state.paused) {
+      releaseView();
+      return false;
+    }
+    apply(fleet.action);
+    return true;
+  }
   const { session, aircraft, flightDynamics } = createFlightActors(
     {
       domElement: canvas,
+      onAircraftAction: triggerAircraftAction,
+      onSelectView: releaseView,
+      onActionDrag: (dx, dy) => inspectAction((a) => a.orbit(dx, dy)),
+      onActionZoom: (delta) => inspectAction((a) => a.zoom(delta)),
+      isActionView: () => !!fleet.action?.following,
       isPaused: () => viewportControls.state.paused,
       sampleElevation: (x, z) => terrain.sampleElevation(x, z),
       getMaxElevationNear: (x, z, r) => terrain.getMaxElevationNear(x, z, r),
@@ -195,13 +206,7 @@ export async function createFlight(
     ),
   );
 
-  const renderPipeline = new THREE.RenderPipeline(renderer);
-  const scenePass = pass(scene, camera);
-  const cloudComposite = atmosphere.createVolumetricCloudCompositeNode(
-    scenePass.getTextureNode('output'),
-    scenePass.getTextureNode('depth'),
-    camera,
-  );
+  const renderPipeline = createFlightPipeline(ctx, atmosphere);
   const quality = createFlightQuality((status, budget) => {
     terrain.setCityBudget(
       status.level === 'performance' ? 0 : status.level === 'balanced' ? 7 : 13,
@@ -210,36 +215,6 @@ export async function createFlight(
     viewportControls.setRenderBudget(budget.screen);
     callbacks?.onQuality?.(status);
   }, callbacks?.initialQuality);
-  const cloudTex = convertToTexture(cloudComposite);
-  const bloomPass = bloom(cloudTex, 0.14, 0.4, 1.55);
-  // Depth-gated cloud compositing happens after MSAA. Only smooth airframe
-  // edges here so the map, instrument text and ground retain their resolution.
-  renderPipeline.outputColorTransform = false;
-  const output = renderOutput(
-    vec4(cloudTex.rgb.add(bloomPass.rgb), 1),
-    renderer.toneMapping,
-    renderer.outputColorSpace,
-  );
-  const display = convertToTexture(vec4(output.rgb, cloudTex.a));
-  const antialiased = convert(fxaa(display), 'vec4') as THREE.Node<'vec4'>;
-  const mask = (x: number, y: number) => display.sample(screenUV.add(vec2(x, y).div(screenSize))).a;
-  const silhouette = max(
-    max(mask(-0.8, -0.8), mask(0.8, -0.8)),
-    max(mask(-0.8, 0.8), mask(0.8, 0.8)),
-  );
-  renderPipeline.outputNode = vec4(
-    mix(display.rgb, antialiased.rgb, max(display.a, silhouette)),
-    1,
-  );
-
-  disposables.add(() => {
-    display.dispose();
-    bloomPass.dispose();
-    cloudTex.dispose();
-    scenePass.dispose();
-    renderPipeline.dispose();
-  });
-
   let strikes = 0;
   let telemetryNotifyAccum = 0;
   let lastReportedTileCount = -1;
@@ -282,6 +257,7 @@ export async function createFlight(
     const rebase = terrain.rebaseOrigin(subject.position.x, subject.position.z);
     if (rebase) {
       session.applyOriginShift(rebase.shiftX, rebase.shiftZ, rebase.reproject);
+      fleet.action?.rebase(rebase.reproject);
       atmosphere.shiftOrigin(rebase.shiftX, rebase.shiftZ);
       camera.position.x -= rebase.shiftX;
       camera.position.z -= rebase.shiftZ;
@@ -305,15 +281,24 @@ export async function createFlight(
     );
 
     const subjectAircraft = subject === aircraft ? params.aircraft : null;
+    if (!params.autopilot || !subjectAircraft) releaseView();
+    const action = fleet.action;
+    if (action) {
+      const following = action.following;
+      const cut = action.step(dt, aircraft.velocity, atmosphere.windVelocity, camera);
+      if (cut || following !== action.following) atmosphere.resetTemporalHistory?.();
+    }
+    const cameraMode = action?.following ? 'chase' : params.cameraMode;
     atmosphere.update({
       aircraft: subjectAircraft,
       dt,
       elapsed,
       camera,
       aircraftPos: subject.position,
+      shadowFocus: action?.shadowFocus,
       aircraftVel: subject.velocity,
       attitude: subject.attitude,
-      cameraMode: params.cameraMode,
+      cameraMode,
       weather: params.weather,
       sunElevation: params.sunElevation,
       sunAzimuth: params.sunAzimuth,
@@ -348,7 +333,7 @@ export async function createFlight(
       cameraPos: camera.position,
       cameraDirection: camera.getWorldDirection(nose),
       lens:
-        params.cameraMode === 'survey' || params.cameraMode === 'formation'
+        cameraMode === 'survey' || cameraMode === 'formation'
           ? {
               distance: camera.focus,
               width:
@@ -386,7 +371,7 @@ export async function createFlight(
     audio.update(
       dt,
       listener,
-      params.cameraMode,
+      cameraMode,
       state.weatherFxVisible ? rainIntensity : 0,
       subjectAircraft,
       0.5 +
@@ -396,6 +381,7 @@ export async function createFlight(
             .normalize()
             .dot(nose.set(0, 0, -1).applyQuaternion(flightDynamics.aircraftQuaternion)),
       params.flaps,
+      subjectAircraft ? action?.sound : undefined,
     );
 
     telemetryNotifyAccum += dt;
@@ -424,6 +410,7 @@ export async function createFlight(
     terrain.renderCityLighting(renderer, camera);
     atmosphere.updateCloudPass?.(renderer, camera, null);
     renderPipeline.render();
+    fleet.action?.prepare?.(renderPipeline.drawOffscreen);
   }
   const readyMs = Math.round(performance.now() - setupStartMs);
   viewportControls.setLoadingProgress(null);
@@ -441,7 +428,10 @@ export async function createFlight(
     audio,
     ...(callbacks && { callbacks }),
     stepSimulation,
-    resetSession: () => session.reset(),
+    resetSession: () => {
+      fleet.action?.reset();
+      session.reset();
+    },
     isDisposed: () => disposables.isDisposed,
   });
   directorRef = director;
@@ -482,6 +472,7 @@ export async function createFlight(
     callbacks?.onParamsSync?.({ aircraft: id, cameraMode: params.cameraMode });
     atmosphere.resetTemporalHistory?.();
     stepSimulation(0, state.lastElapsed);
+    fleet.action?.prepare?.(renderPipeline.drawOffscreen);
     callbacks?.onTelemetry?.({ ...state.lastTelemetry });
   }
   const setReducedFlashes = (reduceFlashes: boolean) => {
@@ -497,6 +488,21 @@ export async function createFlight(
   return {
     controller,
     ...director,
+    setShot(id) {
+      releaseView();
+      director.setShot(id);
+    },
+    setCockpitLook(yaw, pitch) {
+      releaseView();
+      director.setCockpitLook(yaw, pitch);
+    },
+    triggerAircraftAction,
+    getAircraftAction: () => fleet.action?.status() ?? null,
+    setActionCamera(enabled) {
+      params.actionCamera = enabled;
+      if (!enabled) releaseView();
+      callbacks?.onParamsSync?.({ actionCamera: enabled });
+    },
     setAircraft,
     startCourse: (course) => session.start(createTimedCourse(course, session.point)),
     endActivity: () => session.endActivity(),

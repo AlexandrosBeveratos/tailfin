@@ -178,6 +178,12 @@ export const messages = {
     survey: '地標特寫',
     formation: '地標跟拍',
   },
+  action: {
+    airdrop: '空投物資',
+    airdropBusy: '正在空投',
+    camera: '自動跟拍',
+    autopilot: '自動駕駛時生效',
+  },
   keys: {
     title: '快速鍵',
     keyboard: '鍵盤與滑鼠',
@@ -296,6 +302,7 @@ export const messages = {
   },
   hangar: {
     piston: '單發活塞式飛機',
+    transport: '重型運輸機',
     widebody: '雙發廣體客機',
     exterior: '機外',
     span: '翼展',

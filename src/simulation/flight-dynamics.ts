@@ -37,6 +37,11 @@ export interface CreateFlightDynamicsOptions {
   initialCameraMode?: CameraMode;
   initialAutopilot?: boolean;
   initialTargetAltM?: number;
+  onAircraftAction?: () => void;
+  isActionView?: () => boolean;
+  onSelectView?: () => void;
+  onActionDrag?: (dx: number, dy: number) => boolean;
+  onActionZoom?: (delta: number) => boolean;
   onCameraModeChange?: (mode: CameraMode) => void;
   onAutopilotChange?: (enabled: boolean) => void;
   onFlapsChange?: (flaps: number) => void;
@@ -185,7 +190,17 @@ export function createFlightDynamics(
     if (!shots.length) return;
     const index = shots.findIndex(({ mode }) => mode === cameraMode);
     const next = shots[(index + 1) % shots.length];
-    if (next) setCameraMode(next.mode);
+    if (next) selectView(next.mode);
+  }
+
+  function selectView(mode: CameraMode) {
+    options.onSelectView?.();
+    setCameraMode(mode);
+  }
+
+  function drag(dx: number, dy: number) {
+    if ((dx || dy) && !options.onActionDrag?.(dx, dy))
+      cameraRig.applyPointerDrag(cameraMode, dx, dy);
   }
 
   function setAutopilot(enabled: boolean): void {
@@ -225,15 +240,18 @@ export function createFlightDynamics(
     isPaused: options.isPaused,
     isDisposed: () => disposed,
     isControlled,
-    getCameraMode: () => cameraMode,
-    onSelectCameraMode: setCameraMode,
+    getCameraMode: () => (options.isActionView?.() ? 'chase' : cameraMode),
+    onSelectCameraMode: selectView,
+    onAircraftAction: () => options.onAircraftAction?.(),
     onToggleAutopilot: () => setAutopilot(!model.autopilot),
     onCycleFlaps: () => setFlaps(model.flapsTarget < 0.25 ? 0.5 : model.flapsTarget < 0.75 ? 1 : 0),
     onToggleGear: toggleGear,
     hasRetractableGear: () => FLEET[aircraft].retractableGear,
     onCycleCameraMode: cycleCameraMode,
-    onPointerDrag: (dx, dy) => cameraRig.applyPointerDrag(cameraMode, dx, dy),
-    onWheelZoom: (deltaY) => cameraRig.applyWheelZoom(cameraMode, deltaY),
+    onPointerDrag: drag,
+    onWheelZoom: (deltaY) => {
+      if (!options.onActionZoom?.(deltaY)) cameraRig.applyWheelZoom(cameraMode, deltaY);
+    },
   });
 
   function update(input: FlightDynamicsUpdateInput): FlightTelemetry {
@@ -258,8 +276,7 @@ export function createFlightDynamics(
       ? readManualFlightAxes(inputBindings.sampleKeys(dt), gamepad)
       : NEUTRAL;
     if (piloted && (gamepad.lookX !== 0 || gamepad.lookY !== 0)) {
-      cameraRig.applyPointerDrag(
-        cameraMode,
+      drag(
         gamepad.lookX * GAMEPAD_LOOK_PIXELS_PER_SECOND * dt,
         gamepad.lookY * GAMEPAD_LOOK_PIXELS_PER_SECOND * dt,
       );

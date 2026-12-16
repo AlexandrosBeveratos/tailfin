@@ -38,6 +38,7 @@ export default function FlightDeck() {
     ...(shared?.kind === 'view' && { aircraft: shared.frame.aircraft }),
     turnResponse: preferences.turnResponse.read(),
     autoLevel: preferences.autoLevel.read(),
+    actionCamera: preferences.actionCamera.read(),
     reduceFlashes: preferences.reduceFlashes.read(),
   }));
   const [settings, updateSettings] = useState({ ...params });
@@ -91,6 +92,9 @@ export default function FlightDeck() {
       },
       flyToRandomLandmark: () => handleRef.current?.flyToRandomLandmark(),
       setTargetAltitude: (meters: number) => handleRef.current?.setTargetAltitude(meters),
+      triggerAircraftAction: () => handleRef.current?.triggerAircraftAction(),
+      getAircraftAction: () => handleRef.current?.getAircraftAction(),
+      setActionCamera: (enabled: boolean) => handleRef.current?.setActionCamera(enabled),
       getGearState: () => handleRef.current?.getGearState(),
       toggleGear: () => handleRef.current?.toggleGear(),
       getAltitudeState: () => handleRef.current?.getAltitudeState(),

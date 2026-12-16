@@ -56,6 +56,17 @@ export const HEAVY_CAMERA: CameraProfile = {
   },
 };
 
+export const TRANSPORT_CAMERA: CameraProfile = {
+  formationSpanM: 53,
+  exterior: {
+    chase: { distance: 5.7, lead: 2.7 },
+    airToAir: { distance: 6.7, lead: 4.6 },
+    valley: { distance: 5.6, lead: 4.6 },
+  },
+  cockpit: { pitchDeg: -13, fov: 65, shadowHalfExtentM: 2.6, eyeOffsetM: [0, 0, 0] },
+  wing: { kind: 'wing', eyeM: [-27.59, -0.99, -3.68], targetM: [-3.75, 0.32, -7.33], fov: 58 },
+};
+
 export function resolveCamera(profile: CameraProfile, mode: CameraMode): CameraMode {
   if ((mode === 'cockpit' || mode === 'wing') && !profile[mode]) return 'chase';
   return mode;

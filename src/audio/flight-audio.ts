@@ -1,3 +1,5 @@
+import type { AircraftActionSound } from '@/gameplay/aircraft-action';
+import { createAirdropSound } from './airdrop';
 import { listenerMix } from './listener-mix';
 import type { SoundscapeLike } from '@engine/core/viewport-controls';
 import type {
@@ -40,6 +42,7 @@ function clamp(v: number, min: number, max: number): number {
 export function createFlightAudio(): FlightAudioController {
   let prepared = prepareEngineAudio();
   let graph: AudioGraph | null = null;
+  let airdrop: ReturnType<typeof createAirdropSound> | undefined;
   let _muted = false;
   let effectsVolume = 0.68;
 
@@ -155,10 +158,19 @@ export function createFlightAudio(): FlightAudioController {
     aircraft: AircraftId | null,
     front: number,
     selectedFlaps: number,
+    action?: AircraftActionSound,
   ): void {
     if (disposed || _muted || !graph || graph.ctx.state !== 'running') return;
 
-    const mix = listenerMix(aircraft, cameraMode, telemetry, rainIntensity, front);
+    const proximity = action ? 1 / Math.hypot(1, Math.max(0, action.distanceM - 66) / 106) : 1;
+    const mix = listenerMix(aircraft, cameraMode, telemetry, rainIntensity, front, proximity);
+    if (action?.kind === 'airdrop') {
+      airdrop ??= createAirdropSound(graph);
+      airdrop.update(action, mix.cabin, dt === 0);
+    } else if (airdrop) {
+      airdrop.dispose();
+      airdrop = undefined;
+    }
     for (let i = pending.length - 1; i >= 0; i--) {
       const sound = pending[i]!;
       sound.delay -= dt;
@@ -198,6 +210,7 @@ export function createFlightAudio(): FlightAudioController {
     }
 
     if (graph) {
+      airdrop?.dispose();
       disposeAudioGraph(graph);
       graph = null;
     }

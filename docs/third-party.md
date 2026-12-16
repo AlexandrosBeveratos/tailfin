@@ -40,6 +40,8 @@ See the [sharing guide](sharing.md) for an example of how to credit a recording.
 
 ## Local data and project materials
 
+The [C-17 model and relief cargo](../studio/c17), animated parachutes and cargo sounds were authored for Tailfin. The [photo references](assets.md#c-17-visual-references) retain their original licenses. They are not distributed with the aircraft.
+
 On this browser, IndexedDB stores photos and view metadata. Local storage holds language choice, settings, per-aircraft paint and handles, recent places and bookmarks. Cache Storage keeps a bounded set of terrain and image tiles. Open **Esc → Local storage** to inspect estimates, clear the map cache, remove recent places or manage the album. Clearing all browser data may erase every collection. Export originals first.
 
 [Flyby](sharing.md) codes can contain a landmark ID, precise coordinates or a full view. Opening a `?flight=` link sends the code to the site and may put it in request logs and browser history. The page’s `strict-origin` referrer policy keeps the query out of subsequent resource referrers. The app never uploads the album or includes livery text in a code. **Share** passes a code or link and the `#Tailfin` caption to the system share sheet. If sharing is unavailable, Tailfin tries to copy the message to the clipboard. The paste button reads the clipboard only when pressed. Pasted links are parsed locally. Flying to a place loads the usual map data.

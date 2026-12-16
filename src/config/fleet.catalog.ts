@@ -1,15 +1,29 @@
 import { PISTON_AUDIO, TURBOFAN_AUDIO, type AudioProfile } from './audio-profiles';
-import { HEAVY_CAMERA, LIGHT_CAMERA, resolveCamera, type CameraProfile } from './camera-profiles';
+import {
+  HEAVY_CAMERA,
+  LIGHT_CAMERA,
+  TRANSPORT_CAMERA,
+  resolveCamera,
+  type CameraProfile,
+} from './camera-profiles';
 import { AIRCRAFT_NODES } from './cirrus-nodes';
-import { HEAVY_CRUISE, LIGHT_CRUISE, type FlightProfile } from './flight-profiles';
+import {
+  HEAVY_CRUISE,
+  LIGHT_CRUISE,
+  TRANSPORT_CRUISE,
+  type FlightProfile,
+} from './flight-profiles';
 import type { LiveryId } from './liveries.catalog';
 import type { CameraMode } from '@/contracts';
+
+export type AircraftActionId = 'airdrop';
 
 export interface AircraftDefinition {
   readonly manufacturer: string;
   readonly model: string;
   readonly tag: string;
-  readonly family: 'piston' | 'widebody' | null;
+  readonly family: 'piston' | 'widebody' | 'transport' | null;
+  readonly action: AircraftActionId | null;
   readonly span: number;
   readonly retractableGear: boolean;
   readonly liveries: readonly [LiveryId, ...LiveryId[]];
@@ -33,6 +47,7 @@ export interface AircraftDefinition {
 }
 
 const SR22T = 'aircraft/sr22t';
+const C17 = 'aircraft/c-17';
 const A350 = 'aircraft/a350-1000';
 const cirrusTexture = <Name extends string>(name: Name) =>
   `${SR22T}/textures/${name}.webp` as const;
@@ -43,6 +58,7 @@ export const FLEET = {
     model: 'SR22T G7',
     tag: 'N227SR',
     family: 'piston',
+    action: null,
     span: 11.67,
     retractableGear: false,
     liveries: ['cobalt', 'glacier', 'meridian'],
@@ -70,6 +86,7 @@ export const FLEET = {
     model: 'A350-1000',
     tag: 'N350FX',
     family: 'widebody',
+    action: null,
     span: 64.75,
     retractableGear: true,
     liveries: ['midnight', 'glacier', 'meridian'],
@@ -107,6 +124,73 @@ export const FLEET = {
         'DoorMainR',
         'DoorMainLegL',
         'DoorMainLegR',
+      ],
+    },
+  },
+  'c-17': {
+    manufacturer: 'Boeing',
+    model: 'C-17 Globemaster III',
+    tag: '00171',
+    family: 'transport',
+    action: 'airdrop',
+    span: 51.8,
+    retractableGear: true,
+    liveries: ['ash', 'glacier', 'meridian'],
+    art: C17,
+    motion: TRANSPORT_CRUISE,
+    camera: TRANSPORT_CAMERA,
+    audio: {
+      ...TURBOFAN_AUDIO,
+      turbofans: { stationsM: [-7.61, 7.61, -14.27, 14.27], blades: 34, gain: 1.12 },
+      cabinCutoffHz: 1050,
+    },
+    effects: { shadowHalfExtentM: 33, wingLights: { rightM: 25.058, upM: 0.949, aftM: 0.07 } },
+    assets: {
+      model: C17 + '/c-17.glb',
+      textures: {},
+      requiredNodes: [
+        'Airframe',
+        'FlightDeck',
+        'Pilot_Eye_Anchor',
+        'ColumnL',
+        'ColumnR',
+        'ThrustLevers',
+        'Rotor_L1',
+        'Rotor_L2',
+        'Rotor_R1',
+        'Rotor_R2',
+        'JetFlapL1',
+        'JetFlapL2',
+        'JetFlapR1',
+        'JetFlapR2',
+        'JetRollL3',
+        'JetRollL4',
+        'JetRollR3',
+        'JetRollR4',
+        'JetPitchL',
+        'JetPitchR',
+        'JetYaw',
+        'WheelWells',
+        'DoorNoseL',
+        'DoorNoseR',
+        'DoorMainInnerL',
+        'DoorMainOuterL',
+        'DoorMainInnerR',
+        'DoorMainOuterR',
+        'Gear_MainL',
+        'Gear_MainR',
+        'Gear_Nose',
+        'CargoHold',
+        'AftDoor',
+        'CargoRamp',
+        'RampJackL',
+        'RampJackR',
+        'JackMountL',
+        'JackMountR',
+        'ReliefPallet',
+        'DeploymentBag',
+        'Supplies',
+        'DistantSupplies',
       ],
     },
   },

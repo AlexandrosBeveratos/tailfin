@@ -452,6 +452,7 @@ export function createAtmosphereClouds(
     applyAerialPerspective,
     sampleCloudShadow,
     sampleCloudReflection: volume.reflection,
+    reflectSky: (at, ray) => volume.reflection(at, ray, evalSkyRadiance(ray, float(0), float(1))),
     createVolumetricCloudCompositeNode,
     updateCloudPass,
     setCloudBudget(budget) {
@@ -467,6 +468,14 @@ export function createAtmosphereClouds(
     getRainWetness: () => curRainWetness,
     getSunColor: () => surfaceSun,
     getSkyColor: () => palette.midSkyColor,
+    windVelocity: {
+      get x() {
+        return curWindSpeedX;
+      },
+      get z() {
+        return curWindSpeedZ;
+      },
+    },
     getWindStrength: () => Math.hypot(curWindSpeedX, curWindSpeedZ) / 45.0,
     update,
     dispose: () => {

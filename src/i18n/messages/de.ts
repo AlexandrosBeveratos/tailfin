@@ -181,6 +181,12 @@ export const messages = {
     survey: 'Nahansicht',
     formation: 'Überflug',
   },
+  action: {
+    airdrop: 'Hilfsgüter abwerfen',
+    airdropBusy: 'Abwurf läuft',
+    camera: 'Aktionen mit Kamera verfolgen',
+    autopilot: 'Mit Autopilot',
+  },
   keys: {
     title: 'Kurzbefehle',
     keyboard: 'Tastatur und Maus',
@@ -300,6 +306,7 @@ export const messages = {
   },
   hangar: {
     piston: 'Einmotoriges Kolbenflugzeug',
+    transport: 'Schweres Transportflugzeug',
     widebody: 'Zweistrahliges Großraumflugzeug',
     exterior: 'Außenansicht',
     span: 'Spannweite',
