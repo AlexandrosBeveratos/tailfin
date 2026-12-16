@@ -13,6 +13,7 @@
 
 - **Paint only.** Add a [scheme](../src/config/liveries.catalog.ts) to the compatible [fleet entries](../src/config/fleet.catalog.ts). The first scheme is the default.
 - **Aircraft variant.** Give it a stable fleet ID and reuse the [assembly and controls](../src/aircraft/registry.ts) when the asset contract matches. A different mesh hierarchy or UV layout calls for a [new adapter](../src/aircraft/runtime.ts). See [registry tests](../tests/vehicle-registry.test.ts).
+- **Aircraft action.** Give the [fleet entry](../src/config/fleet.catalog.ts) and its [action](../src/aircraft/runtime.ts) the same ID. Supply the command and busy labels together in each language. A single keyboard, gamepad or menu press reaches the active aircraft. Advance the action on simulation time, keep detached objects in its world group and reproject them on an origin shift. See the [C-17 sequence](../src/aircraft/models/c17/airdrop.ts) and [pause, clearance and reset tests](../tests/c17-action.test.ts).
 - **Flight physics.** Tune a [profile](../src/config/flight-profiles.ts) for changes to speed or handling. Add a [solver](../src/simulation/flight-model.ts) when the equations of motion change. See [motion tests](../tests/motion-model.test.ts).
 - **Gameplay.** Use an [activity](../src/gameplay/timed-course.ts) to score the current flight. Add a [session actor](../src/gameplay/session.ts) when a second body needs its own position, lifetime or control handoff. See [session tests](../tests/gameplay.test.ts).
 - **Places.** Use a [catalog entry](../src/navigation/global-landmarks.catalog.ts) for a new destination. Add a [dedicated model](../src/world/landmarks/landmark-models.ts) when mapped footprints miss a defining part of the skyline.
@@ -20,6 +21,8 @@
 ## Boundaries
 
 The [fleet](../src/config/fleet.catalog.ts) describes available cameras, sound, paint and dynamics. The active airframe owns its GPU resources. A preview holds a separate lease so closing the hangar cannot retire the aircraft in flight.
+
+[Airdrop motion](../src/gameplay/airdrop.ts) integrates the inherited velocity, descent and wind drift in simulation time. Each load can settle at terrain or sea level. Each airborne load can retire beyond 12 km from the aircraft. On landing, the load stays for at least 30 seconds of simulation time. Both paths wait until the entire rig leaves the frame. Released loads share meshes across a pool capped at 24 passes, recycling the oldest at capacity. Opening and collapse use authored cloth poses. The [cockpit cargo page](../src/avionics/transport-displays.ts) reads the same door travel and release times. These are gameplay approximations of a relief flight. The [action camera](../src/camera/airdrop-camera.ts) runs after the normal rig on autopilot. Selecting a view releases it without interrupting the action.
 
 The current solver models fixed-wing cruise. A [timed course](../src/gameplay/timed-course.ts) exercises the activity interface through the stage API, outside the flight menu. Ground contact, independent jumpers and other propulsion models would need their own simulation and presentation.
 

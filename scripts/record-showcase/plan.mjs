@@ -39,6 +39,8 @@ const oneOf =
 const commands = {
   reset: [[]],
   setAircraft: [[id]],
+  triggerAircraftAction: [[]],
+  setActionCamera: [[flag]],
   overfly: [[id], [id, lens]],
   setRegion: [[oneOf('swiss-alps', 'norwegian-fjords', 'sf-bay', 'open-ocean')]],
   teleportToLocation: [[location]],

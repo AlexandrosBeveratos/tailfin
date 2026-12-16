@@ -18,6 +18,8 @@ const NO_GAMEPAD_STATE: GamepadState = {
   flaps: false,
   gear: false,
   views: false,
+  aircraftAction: false,
+  dpadYaw: false,
 };
 
 const continuous = new Set<string>([
@@ -87,6 +89,7 @@ export function bindFlightInputListeners(params: {
   onToggleAutopilot: () => void;
   onCycleFlaps: () => void;
   onToggleGear?: () => void;
+  onAircraftAction?: () => void;
   hasRetractableGear?: () => boolean;
   onCycleCameraMode?: () => void;
   onPointerDrag: (dx: number, dy: number) => void;
@@ -151,6 +154,8 @@ export function bindFlightInputListeners(params: {
     if (state.autopilot && !last.autopilot) onToggleAutopilot();
     if (state.flaps && !last.flaps) onCycleFlaps();
     if (state.gear && !last.gear) gearOrFlaps();
+    // Remember the raw down edge even on a diagonal so releasing yaw cannot trigger a drop.
+    if (state.aircraftAction && !last.aircraftAction && !state.dpadYaw) params.onAircraftAction?.();
     if (state.views && !last.views) onCycleCameraMode?.();
     return state;
   };
@@ -174,6 +179,7 @@ export function bindFlightInputListeners(params: {
       pending.add(code);
       keysDown.add(code);
     } else if (code === keys.autopilot) onToggleAutopilot();
+    else if (code === keys.aircraftAction) params.onAircraftAction?.();
     else if (code === keys.gear) gearOrFlaps();
     else if (code === keys.flaps) onCycleFlaps();
   };

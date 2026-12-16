@@ -135,3 +135,16 @@ export const HEAVY_CRUISE = {
     autopilot: 4.5,
   },
 } as const satisfies FlightProfile;
+
+export const TRANSPORT_CRUISE = {
+  ...HEAVY_CRUISE,
+  minimumKt: 185,
+  cruiseKt: 450,
+  maximumKt: 490,
+  fullFlaps: { minimumKt: 125, cruiseKt: 175, maximumKt: 212 },
+  speedResponse: 0.119,
+  turbulence: 0.57,
+  throttle: { ...HEAVY_CRUISE.throttle, trim: 0.868 },
+  longitudinal: { ...HEAVY_CRUISE.longitudinal, rate: 10.5, acceleration: 29, noseUp: 18 },
+  lateral: { ...HEAVY_CRUISE.lateral, bank: 31, rate: 13.5, acceleration: 38 },
+} as const satisfies FlightProfile;

@@ -1,3 +1,5 @@
+import type { AircraftActionId } from './fleet.catalog';
+
 export const FLIGHT_KEYS = {
   up: ['KeyW', 'ArrowUp'],
   down: ['KeyS', 'ArrowDown'],
@@ -11,6 +13,7 @@ export const FLIGHT_KEYS = {
   autopilot: 'KeyP',
   flaps: 'KeyX',
   gear: 'KeyG',
+  aircraftAction: 'KeyV',
 } as const;
 
 export const APP_KEYS = {
@@ -36,6 +39,7 @@ export const STANDARD_PAD = {
   yawRight: { name: 'RB', button: 5 },
   decrease: { name: 'LT', button: 6 },
   increase: { name: 'RT', button: 7 },
+  aircraftAction: { name: 'D-pad ↓', button: 13 },
   dpadLeft: { name: '←', button: 14 },
   dpadRight: { name: '→', button: 15 },
 } as const;
@@ -66,7 +70,11 @@ function systems(retractable: boolean, gear: string, flaps: string) {
     : ([[`${flaps} / ${gear}`, 'flight.flaps']] as const);
 }
 
-export function flightShortcuts(retractable: boolean) {
+function actionShortcut(action: AircraftActionId | null, key: string) {
+  return action ? ([[key, `action.${action}`]] as const) : [];
+}
+
+export function flightShortcuts(retractable: boolean, action: AircraftActionId | null = null) {
   const k = FLIGHT_KEYS;
   return [
     [paired(k.up, k.down), 'keys.pitch'],
@@ -76,10 +84,11 @@ export function flightShortcuts(retractable: boolean) {
     [keycap(k.level), 'keys.level'],
     [keycap(k.autopilot), 'flight.auto'],
     ...systems(retractable, keycap(k.gear), keycap(k.flaps)),
+    ...actionShortcut(action, keycap(k.aircraftAction)),
   ] as const;
 }
 
-export function gamepadShortcuts(retractable: boolean) {
+export function gamepadShortcuts(retractable: boolean, action: AircraftActionId | null = null) {
   const p = STANDARD_PAD;
   return [
     [`${p.flight.name} ↓ ↑`, 'keys.pitch'],
@@ -91,6 +100,7 @@ export function gamepadShortcuts(retractable: boolean) {
     [`${p.increase.name} ${p.decrease.name}`, 'keys.throttle'],
     [p.autopilot.name, 'flight.auto'],
     ...systems(retractable, p.gear.name, p.flaps.name),
+    ...actionShortcut(action, p.aircraftAction.name),
     [p.look.name, 'keys.look'],
     [p.views.name, 'keys.views'],
   ] as const;

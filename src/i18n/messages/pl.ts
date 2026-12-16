@@ -181,6 +181,12 @@ export const messages = {
     survey: 'Zbliżenie',
     formation: 'Przelot',
   },
+  action: {
+    airdrop: 'Zrzuć zapasy',
+    airdropBusy: 'Zrzut w toku',
+    camera: 'Śledź akcję kamerą',
+    autopilot: 'Na autopilocie',
+  },
   keys: {
     title: 'Skróty',
     keyboard: 'Klawiatura i mysz',
@@ -299,6 +305,7 @@ export const messages = {
   },
   hangar: {
     piston: 'Jednosilnikowy tłokowy',
+    transport: 'Ciężki samolot transportowy',
     widebody: 'Dwusilnikowy szerokokadłubowy',
     exterior: 'Z zewnątrz',
     span: 'Rozpiętość',

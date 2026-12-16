@@ -178,6 +178,12 @@ export const messages = {
     survey: '名所を拡大',
     formation: '名所を追尾',
   },
+  action: {
+    airdrop: '物資を投下',
+    airdropBusy: '投下中',
+    camera: 'アクションをカメラで追う',
+    autopilot: '自動操縦時',
+  },
   keys: {
     title: 'ショートカット',
     keyboard: 'キーボードとマウス',
@@ -296,6 +302,7 @@ export const messages = {
   },
   hangar: {
     piston: '単発ピストン機',
+    transport: '大型輸送機',
     widebody: '双発ワイドボディ機',
     exterior: '機外',
     span: '翼幅',

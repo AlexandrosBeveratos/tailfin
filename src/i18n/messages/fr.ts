@@ -182,6 +182,12 @@ export const messages = {
     survey: 'Gros plan',
     formation: 'Survol suivi',
   },
+  action: {
+    airdrop: 'Larguer les colis',
+    airdropBusy: 'Largage en cours',
+    camera: 'Suivre les actions en caméra',
+    autopilot: 'En pilotage automatique',
+  },
   keys: {
     title: 'Raccourcis',
     keyboard: 'Clavier et souris',
@@ -301,6 +307,7 @@ export const messages = {
   },
   hangar: {
     piston: 'Monomoteur à pistons',
+    transport: 'Transport lourd',
     widebody: 'Gros-porteur biréacteur',
     exterior: 'Extérieur',
     span: 'Envergure',

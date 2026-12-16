@@ -16,6 +16,8 @@ export interface GamepadState extends GamepadFlightAxes {
   readonly flaps: boolean;
   readonly gear: boolean;
   readonly views: boolean;
+  readonly aircraftAction: boolean;
+  readonly dpadYaw: boolean;
 }
 
 const STICK_DEADZONE = 0.12;
@@ -62,8 +64,10 @@ export function readGamepadState(
   const device = standardPad(pads);
   if (!device) return null;
   const { axes, buttons } = device;
-  const left = pressed(buttons[pad.yawLeft.button]) || pressed(buttons[pad.dpadLeft.button]);
-  const right = pressed(buttons[pad.yawRight.button]) || pressed(buttons[pad.dpadRight.button]);
+  const dpadLeft = pressed(buttons[pad.dpadLeft.button]);
+  const dpadRight = pressed(buttons[pad.dpadRight.button]);
+  const left = pressed(buttons[pad.yawLeft.button]) || dpadLeft;
+  const right = pressed(buttons[pad.yawRight.button]) || dpadRight;
 
   return {
     index: device.index,
@@ -78,5 +82,7 @@ export function readGamepadState(
     flaps: pressed(buttons[pad.flaps.button]),
     gear: pressed(buttons[pad.gear.button]),
     views: pressed(buttons[pad.views.button]),
+    dpadYaw: dpadLeft || dpadRight,
+    aircraftAction: pressed(buttons[pad.aircraftAction.button]),
   };
 }

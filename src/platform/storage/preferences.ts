@@ -64,6 +64,11 @@ export const preferences = {
       ? value
       : DEFAULT_FLIGHT_SETTINGS.turnResponse,
   ),
+  actionCamera: jsonSlot(settings.actionCamera, (value) =>
+    typeof value === 'boolean'
+      ? value
+      : !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  ),
   autoLevel: jsonSlot(settings.autoLevel, (value) =>
     typeof value === 'boolean' ? value : DEFAULT_FLIGHT_SETTINGS.autoLevel,
   ),

@@ -406,6 +406,7 @@ export function createSceneDirector(deps: {
       aircraft: params.aircraft,
       turnResponse: params.turnResponse,
       autoLevel: params.autoLevel,
+      actionCamera: params.actionCamera,
       reduceFlashes: params.reduceFlashes,
       effectsVolume: params.effectsVolume,
     });

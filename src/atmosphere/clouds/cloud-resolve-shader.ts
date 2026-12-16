@@ -16,7 +16,9 @@ import {
   min,
   mix,
   normalize,
+  outputStruct,
   pow,
+  property,
   screenUV,
   smoothstep,
   vec2,
@@ -54,6 +56,7 @@ export function buildCloudResolveMaterial(
   rawCloudTexNode: THREE.TextureNode,
   rawMetaTexNode: THREE.TextureNode,
   prevAccumTexNode: THREE.TextureNode,
+  prevDistanceTexNode: THREE.TextureNode,
   sceneDepthNode: THREE.Node<'float'>,
 ): void {
   // Collapse the two positive cubic weights into a hardware bilinear tap.
@@ -79,6 +82,8 @@ export function buildCloudResolveMaterial(
     return max(vec4(0), sample(center).mul(wc).add(neighbors).div(w12.x.add(w12.y).sub(wc)));
   });
 
+  const logRange = Math.log2(MAX_CLOUD_DIST + 1);
+  const logDistance = property('float');
   const resolveFn = Fn(() => {
     const uvCoord = screenUV.toConst();
     const invRes = u.uCloudInvResolution.toConst();
@@ -90,6 +95,7 @@ export function buildCloudResolveMaterial(
       .select(float(MAX_CLOUD_DIST), length(getViewPosition(uvCoord, depth, u.uCamProjInv)))
       .toConst();
     const centerLogDist = log2(sceneDist.add(1)).toConst();
+    logDistance.assign(centerLogDist.div(logRange));
     const fgBypass = smoothstep(float(4.6), float(6.0), centerLogDist).toConst();
     const temporalReady = u.uHistoryValid.mul(float(1).sub(u.uMotionFactor.mul(0.6)));
     const sharpness = mix(float(1.39), float(2.88), temporalReady).toConst();
@@ -233,7 +239,21 @@ export function buildCloudResolveMaterial(
             max(u.uMotionFactor, imcLiveMotion),
           );
           const edgeAlpha = baseAlpha.mul(mix(float(1.0), float(0.26), isFgDepthEdge));
+          // A moving foreground object can leave a hole in the history well
+          // outside today's silhouette. Reject those samples before blending.
+          const priorLogDist = prevDistanceTexNode
+            .sample(prevUV)
+            .level(float(0))
+            .r.mul(logRange)
+            .toConst();
+          const near = smoothstep(float(9), float(11), min(priorLogDist, centerLogDist)).oneMinus();
+          const disoccluded = smoothstep(
+            float(0.23),
+            float(0.91),
+            abs(priorLogDist.sub(centerLogDist)),
+          ).mul(near);
           const temporalAlpha = edgeAlpha
+            .mul(disoccluded.oneMinus())
             .mul(fgBypass)
             .mul(flashRelax.mul(0.41).oneMinus())
             .toConst();
@@ -252,6 +272,6 @@ export function buildCloudResolveMaterial(
   });
 
   resolveMaterial.contextNode = sharedContext;
-  resolveMaterial.fragmentNode = resolveFn();
+  resolveMaterial.fragmentNode = outputStruct(resolveFn(), logDistance);
   resolveMaterial.needsUpdate = true;
 }

@@ -178,6 +178,12 @@ export const messages = {
     survey: 'Landmark lens',
     formation: 'Landmark chase',
   },
+  action: {
+    airdrop: 'Airdrop supplies',
+    airdropBusy: 'Airdrop in progress',
+    camera: 'Follow aircraft actions',
+    autopilot: 'On autopilot',
+  },
   keys: {
     title: 'Shortcuts',
     keyboard: 'Keyboard & mouse',
@@ -296,6 +302,7 @@ export const messages = {
   },
   hangar: {
     piston: 'Single-engine piston',
+    transport: 'Heavy transport',
     widebody: 'Twin-engine widebody',
     exterior: 'Exterior',
     span: 'Wingspan',

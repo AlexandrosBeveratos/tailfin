@@ -12,6 +12,7 @@ export const storageCatalog = {
     reduceFlashes: setting('reduce-flashes'),
     turnResponse: setting('turn-response'),
     autoLevel: setting('auto-level'),
+    actionCamera: setting('action-camera'),
     saved: setting('saved'),
     recent: setting('recent'),
     finish: (id: AircraftId) => ['tailfin:finish:v1:' + id] as const,

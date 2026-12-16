@@ -30,6 +30,16 @@ describe('flight control bindings', () => {
     }
   });
 
+  it('only advertises an action on equipped aircraft', () => {
+    for (const binding of [flightShortcuts, gamepadShortcuts]) {
+      expect(binding(true)).not.toEqual(
+        expect.arrayContaining([expect.arrayContaining(['action.airdrop'])]),
+      );
+    }
+    expect(flightShortcuts(true, 'airdrop')).toContainEqual(['V', 'action.airdrop']);
+    expect(gamepadShortcuts(true, 'airdrop')).toContainEqual(['D-pad ↓', 'action.airdrop']);
+  });
+
   it.each(['README.md', 'README.zh-CN.md'])(
     'pairs the same keyboard and controller actions in %s',
     (file) => {
@@ -38,9 +48,9 @@ describe('flight control bindings', () => {
         .split('\n')
         .map((line) => ` ${line.replaceAll(/\s+/g, ' ')} `);
       const controller = new Map<string, string>(
-        gamepadShortcuts(true).map(([key, action]) => [action, key]),
+        gamepadShortcuts(true, 'airdrop').map(([key, action]) => [action, key]),
       );
-      for (const [keyboard, action] of flightShortcuts(true)) {
+      for (const [keyboard, action] of flightShortcuts(true, 'airdrop')) {
         const keys = [keyboard, controller.get(action)]
           .filter(Boolean)
           .join(' ')

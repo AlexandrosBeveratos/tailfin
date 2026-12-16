@@ -182,6 +182,12 @@ export const messages = {
     survey: 'Detailbeeld',
     formation: 'Overvlucht',
   },
+  action: {
+    airdrop: 'Goederen droppen',
+    airdropBusy: 'Dropping bezig',
+    camera: 'Acties met camera volgen',
+    autopilot: 'Op de automatische piloot',
+  },
   keys: {
     title: 'Sneltoetsen',
     keyboard: 'Toetsenbord en muis',
@@ -301,6 +307,7 @@ export const messages = {
   },
   hangar: {
     piston: 'Eenmotorig zuigervliegtuig',
+    transport: 'Zwaar transportvliegtuig',
     widebody: 'Tweemotorige widebody',
     exterior: 'Buitenkant',
     span: 'Spanwijdte',

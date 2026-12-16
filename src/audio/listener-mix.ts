@@ -14,6 +14,7 @@ export function listenerMix(
   telemetry: Pick<FlightTelemetry, 'iasKt' | 'rpm' | 'throttle' | 'stall' | 'weather'>,
   rainIntensity: number,
   front: number,
+  proximity = 1,
 ) {
   const vehicle = aircraft === null ? null : FLEET[aircraft];
   const profile = vehicle?.audio ?? null;
@@ -24,11 +25,12 @@ export function listenerMix(
     mode: vehicle ? resolveCamera(vehicle.camera, mode) : 'chase',
     cabin: vehicle !== null && isCabinView(vehicle.camera, mode),
     front,
+    proximity,
     rpm: vehicle ? telemetry.rpm : 0,
     throttle: vehicle ? clamp(telemetry.throttle, 0.1, 1.0) : 0,
     stall: vehicle !== null && telemetry.stall,
     rain: clamp(rainIntensity, telemetry.weather === 'imc-storm' ? 0.94 : 0, 1),
-    speed: clamp((telemetry.iasKt - 45) / wind.windRangeKt, 0, 1.16),
+    speed: clamp((telemetry.iasKt - 45) / wind.windRangeKt, 0, 1.16) * (0.36 + 0.64 * proximity),
     windGain: wind.windGain,
   } as const;
 }

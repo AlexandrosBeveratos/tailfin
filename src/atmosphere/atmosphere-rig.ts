@@ -177,7 +177,7 @@ export function createAtmosphereLightingRig(params: {
       (input.aircraft === null
         ? SHADOW_HALF_EXTENT
         : FLEET[input.aircraft].effects.shadowHalfExtentM);
-    const anchor = interior ? input.camera.position : input.aircraftPos;
+    const anchor = interior ? input.camera.position : (input.shadowFocus ?? input.aircraftPos);
     const shadow = sunLight.shadow;
     if (shadow.camera.right !== half) {
       shadow.camera.left = shadow.camera.bottom = -half;

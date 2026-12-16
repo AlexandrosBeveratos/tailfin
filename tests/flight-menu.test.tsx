@@ -116,6 +116,7 @@ describe('Flight menu controls', () => {
     await waitFor(() => expect(document.activeElement).toBe(keyboard));
     const panel = () => within(screen.getByRole('tabpanel'));
     expect(panel().getByText('1 3')).toBeDefined();
+    expect(panel().queryByText('Airdrop supplies')).toBeNull();
     expect(panel().getByText('Landing gear').nextElementSibling?.textContent).toBe(
       keycap(FLIGHT_KEYS.gear),
     );
@@ -124,12 +125,32 @@ describe('Flight menu controls', () => {
     expect(keyboard.getAttribute('aria-selected')).toBe('true');
     await user.keyboard('{ArrowRight}');
     expect(panel().getByRole('status').textContent).toBe('Connected');
+    expect(panel().queryByText('Airdrop supplies')).toBeNull();
     expect(panel().getByText('Landing gear').nextElementSibling?.textContent).toBe(
       STANDARD_PAD.gear.name,
     );
     connected = false;
     fireEvent(window, new Event('gamepaddisconnected'));
     expect(panel().getByRole('status').textContent).toBe('Not connected');
+  });
+
+  it('lists the active airframe action with the right input on each tab', async () => {
+    const user = userEvent.setup();
+    await show(
+      <FlightShortcuts
+        action="airdrop"
+        retractable
+        shots={[{ id: 1 }]}
+        getGamepadConnected={() => true}
+        dismiss={vi.fn<() => void>()}
+      />,
+    );
+    const binding = () =>
+      within(screen.getByRole('tabpanel')).getByText('Airdrop supplies').nextElementSibling
+        ?.textContent;
+    expect(binding()).toBe(STANDARD_PAD.aircraftAction.name);
+    await user.click(screen.getByRole('tab', { name: 'Keyboard & mouse' }));
+    expect(binding()).toBe(keycap(FLIGHT_KEYS.aircraftAction));
   });
 
   it('routes both bindings to flaps on fixed-gear aircraft', async () => {

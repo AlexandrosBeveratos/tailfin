@@ -178,6 +178,12 @@ export const messages = {
     survey: '地标特写',
     formation: '地标跟拍',
   },
+  action: {
+    airdrop: '空投物资',
+    airdropBusy: '正在空投',
+    camera: '自动跟拍',
+    autopilot: '自动驾驶时生效',
+  },
   keys: {
     title: '快捷键',
     keyboard: '键盘与鼠标',
@@ -296,6 +302,7 @@ export const messages = {
   },
   hangar: {
     piston: '单发活塞式飞机',
+    transport: '重型运输机',
     widebody: '双发宽体客机',
     exterior: '机外',
     span: '翼展',

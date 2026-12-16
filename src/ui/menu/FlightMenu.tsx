@@ -117,7 +117,7 @@ export function FlightMenu({
       case 'hangar':
         return <Hangar handle={handle} aircraft={params.aircraft} />;
       case 'flight':
-        return <FlightOptions {...options} />;
+        return <FlightOptions {...options} close={close} />;
       case 'conditions':
         return <Conditions {...options} />;
       case 'graphics':

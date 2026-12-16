@@ -181,6 +181,12 @@ export const messages = {
     survey: 'Detalhe do local',
     formation: 'Sobrevoo',
   },
+  action: {
+    airdrop: 'Lançar suprimentos',
+    airdropBusy: 'Lançamento em curso',
+    camera: 'Acompanhar ações com a câmera',
+    autopilot: 'No piloto automático',
+  },
   keys: {
     title: 'Atalhos',
     keyboard: 'Teclado e mouse',
@@ -299,6 +305,7 @@ export const messages = {
   },
   hangar: {
     piston: 'Monomotor a pistão',
+    transport: 'Transporte pesado',
     widebody: 'Bimotor de fuselagem larga',
     exterior: 'Exterior',
     span: 'Envergadura',
