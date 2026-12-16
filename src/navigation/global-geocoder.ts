@@ -106,7 +106,9 @@ function parseSingleAxis(rawToken: string): ParsedAxis | null {
     if (!Number.isFinite(degRaw) || !Number.isFinite(min) || !Number.isFinite(sec)) return null;
     if (min < 0 || min >= 60 || sec < 0 || sec >= 60) return null;
 
-    const sign = degRaw < 0 ? -1 : 1;
+    // Read the sign from the text: Number('-0') is -0, which is not < 0,
+    // so `-0° 30'` would otherwise land in the opposite hemisphere.
+    const sign = dms[2]!.startsWith('-') ? -1 : 1;
     let value = sign * (Math.abs(degRaw) + min / 60 + sec / 3600);
     if (hemisphere === 'S' || hemisphere === 'W') value = -Math.abs(value);
     if (hemisphere === 'N' || hemisphere === 'E') value = Math.abs(value);
