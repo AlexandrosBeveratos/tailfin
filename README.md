@@ -92,14 +92,9 @@ Please follow the [code of conduct](CODE_OF_CONDUCT.md) and [report security iss
 
 ## Contributors
 
-Thank you to everyone who builds, tests and translates Tailfin. [All contributors](https://github.com/felixpy/tailfin/blob/codex/contributors/README.md) · [GitHub contribution graph](https://github.com/felixpy/tailfin/graphs/contributors).
+Thank you to everyone who builds, tests and translates Tailfin.
 
-<!-- contributors:start -->
-
-<a href="https://github.com/felixpy"><img src="https://raw.githubusercontent.com/felixpy/tailfin/refs/heads/codex/contributors/avatars/2902215.svg" width="64" alt="@felixpy" title="@felixpy"></a>
-<a href="https://github.com/justinsijbolts"><img src="https://raw.githubusercontent.com/felixpy/tailfin/refs/heads/codex/contributors/avatars/39923540.svg" width="64" alt="@justinsijbolts" title="@justinsijbolts"></a>
-
-<!-- contributors:end -->
+[![View Tailfin contributors on GitHub](https://raw.githubusercontent.com/felixpy/tailfin/refs/heads/codex/contributors/contributors.svg)](https://github.com/felixpy/tailfin/graphs/contributors)
 
 ## Star History
 

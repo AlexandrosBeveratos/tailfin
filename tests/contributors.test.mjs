@@ -1,5 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { gallery, insertProfiles } from '../scripts/contributors.mjs';
+import { gallery } from '../scripts/contributors.mjs';
 
 function person(id, contributions = 1) {
   return { id, login: `pilot-${id}`, contributions, type: 'User' };
@@ -25,8 +26,9 @@ it('includes contributors across pages, skipping bots and duplicate users', asyn
   expect(result.svg).toContain('translate(74 5)"><title>@pilot-1');
   expect(result.svg.match(/href="data:image\/png;base64,/g)).toHaveLength(2);
   expect(result.svg).not.toContain('avatars.githubusercontent.com');
-  expect(result.readme).toContain('href="https://github.com/pilot-2"');
-  expect(result.readme).not.toContain('pilot-3');
+  expect(result.svg).not.toContain('pilot-3');
+  expect(result.svg).not.toContain('<a ');
+  expect(result.svg.match(/clip-path="url\(#circle\)"/g)).toHaveLength(2);
 });
 
 it('keeps publication stable when counts change without changing rank', async () => {
@@ -52,43 +54,26 @@ it('fails before publishing an empty, unsafe or incomplete gallery', async () =>
   await expect(gallery(users, () => new Response('<svg/>'))).rejects.toThrow('Invalid avatar type');
 });
 
-it('gives each profile a separately linked, round portrait with a stable asset URL', async () => {
-  const first = await gallery([[person(2, 3), person(1)]], avatar);
-  const updated = await gallery([[person(1, 4), person(2)]], () => avatar('new picture'));
-  expect(updated.links).toBe(first.links);
-  expect(updated.files.get('1.svg')).not.toBe(first.files.get('1.svg'));
-  expect(first.files.size).toBe(2);
-  for (const id of [1, 2]) {
-    const link = first.links.split('\n')[id - 1];
-    expect(link).toContain(`<a href="https://github.com/pilot-${id}"><img`);
-    expect(link).toContain(`/avatars/${id}.svg"`);
-    expect(link).toContain(`alt="@pilot-${id}"`);
-    expect(first.files.get(`${id}.svg`)).toContain('clip-path="url(#circle)"');
-    expect(first.files.get(`${id}.svg`)).toContain('href="data:image/png;base64,');
-  }
-});
+it('reflects renames, replacements and new portraits in the shared image', async () => {
+  const original = await gallery([[person(1), person(2)]], avatar);
+  const refreshed = await gallery([[person(1), person(2)]], () => avatar('new picture'));
+  expect(refreshed.svg).not.toBe(original.svg);
 
-it('leaves avatar height intrinsic to avoid GitHub’s tinted image placeholder', async () => {
-  const { links, readme } = await gallery([[person(1)]], avatar);
-  for (const markup of [links, readme]) {
-    expect(markup).toContain(' width="');
-    expect(markup).not.toContain(' height="');
-  }
-});
-
-it('updates names, additions and removals without rewriting the surrounding copy', async () => {
-  const previous = await gallery([[person(1), person(2)]], avatar);
   const next = await gallery([[{ ...person(1), login: 'renamed' }, person(3)]], avatar);
-  const block = (links) =>
-    `Intro\n<!-- contributors:start -->\n\n${links}\n\n<!-- contributors:end -->\n尾声`;
-  const text = insertProfiles(block(previous.links), next.links);
-  expect(text).toBe(block(next.links));
-  expect(insertProfiles(text, next.links)).toBe(text);
-  expect(text).toContain('github.com/renamed');
-  expect(text).toContain('avatars/1.svg');
-  expect(text).toContain('github.com/pilot-3');
-  expect(text).not.toContain('pilot-2');
-  for (const invalid of ['', text + text, '<!-- contributors:end --><!-- contributors:start -->']) {
-    expect(() => insertProfiles(invalid, next.links)).toThrow('exactly one contributor block');
-  }
+  expect(next.svg).toContain('@renamed');
+  expect(next.svg).toContain('@pilot-3');
+  expect(next.svg).not.toContain('@pilot-1');
+  expect(next.svg).not.toContain('@pilot-2');
 });
+
+it.each(['README.md', 'README.zh-CN.md'])(
+  '%s links the shared image to the contribution graph without listing individual avatars',
+  async (file) => {
+    const markdown = await readFile(file, 'utf8');
+    const base = 'https://raw.githubusercontent.com/felixpy/tailfin/refs/heads/codex/contributors';
+    expect(markdown).toContain(
+      `](${base}/contributors.svg)](https://github.com/felixpy/tailfin/graphs/contributors)`,
+    );
+    expect(markdown).not.toContain(`${base}/avatars/`);
+  },
+);

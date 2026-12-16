@@ -92,14 +92,9 @@ pnpm dev
 
 ## 贡献者
 
-感谢参与 Tailfin 开发、测试和翻译的每一位朋友。[完整名单](https://github.com/felixpy/tailfin/blob/codex/contributors/README.md) · [查看 GitHub 贡献统计](https://github.com/felixpy/tailfin/graphs/contributors)。
+感谢参与 Tailfin 开发、测试和翻译的每一位朋友。
 
-<!-- contributors:start -->
-
-<a href="https://github.com/felixpy"><img src="https://raw.githubusercontent.com/felixpy/tailfin/refs/heads/codex/contributors/avatars/2902215.svg" width="64" alt="@felixpy" title="@felixpy"></a>
-<a href="https://github.com/justinsijbolts"><img src="https://raw.githubusercontent.com/felixpy/tailfin/refs/heads/codex/contributors/avatars/39923540.svg" width="64" alt="@justinsijbolts" title="@justinsijbolts"></a>
-
-<!-- contributors:end -->
+[![在 GitHub 查看 Tailfin 贡献者](https://raw.githubusercontent.com/felixpy/tailfin/refs/heads/codex/contributors/contributors.svg)](https://github.com/felixpy/tailfin/graphs/contributors)
 
 ## Star 历史
 
