@@ -22,18 +22,34 @@
 
 **Tailfin（尾翼）是一款在浏览器中运行的 WebGPU 飞行模拟器。** 从瑞士雪山上空出发，沿挪威海岸飞行，或在黄昏看曼哈顿的街灯逐一亮起。你可以探索 322 个目的地，改变天气，从七个机位拍下沿途风景。
 
+Tailfin 专注于空中观光和飞行摄影，通过辅助操控让新手也能轻松上手。它不适用于真实飞行训练。
+
 ## 首次飞行
 
-请使用支持 WebGPU 并开启硬件加速的桌面版 Chrome，准备好 Node.js 22.22+ 或 24 和 pnpm 12.21.0。仓库已包含飞机和音效，地图会在飞行中联网加载。
+### AI Agent
+
+将下面这句话复制到 Codex、Claude Code 或 Cursor。
+
+```text
+请在本机安装并启动 https://github.com/felixpy/tailfin，自动补齐所需环境，然后用 Chrome 打开游戏。
+```
+
+### 手动安装
+
+准备好 [Git](https://git-scm.com/install/)、[Node.js](https://nodejs.org/en/download)（推荐 24，也支持 22.22+）和 [pnpm](https://pnpm.io/installation)。推荐使用 [fnm](https://github.com/Schniz/fnm) 管理 Node.js 版本。
+
+在 Windows 的命令提示符或 macOS、Linux 的终端中运行以下命令。
 
 ```sh
 git clone https://github.com/felixpy/tailfin.git
 cd tailfin
-pnpm install --frozen-lockfile
+pnpm install
 pnpm dev
 ```
 
-打开 [localhost:5173](http://localhost:5173/)，飞机已在少女峰上空自动巡航。按 <kbd>2</kbd> 进入驾驶舱，拖动鼠标看看四周，再按 <kbd>K</kbd> 拍下第一张照片。
+保持终端运行，用支持 WebGPU 并开启硬件加速的桌面版 [Chrome](https://www.google.com/chrome/) 打开终端显示的本地地址，通常是 [localhost:5173](http://localhost:5173/)。仓库已包含飞机和音效，地图会在飞行中联网加载。
+
+飞机已在少女峰上空自动巡航。按 <kbd>2</kbd> 进入驾驶舱，拖动鼠标看看四周，再按 <kbd>K</kbd> 拍下第一张照片。
 
 按 <kbd>Esc</kbd> 打开飞行菜单。点击地球图标可切换 13 种界面语言。在**画质**里可以保留自动模式，也可以指定固定档位。
 
@@ -50,6 +66,8 @@ pnpm dev
 想让朋友从你的机位接着飞，按 <kbd>Esc</kbd>，选择**飞越分享 → 分享**。对方可以在**飞越分享 → 导入**里粘贴含 `#Tailfin` 的整段消息，预览后选择**飞往这里**。[了解分享内容](docs/sharing.md)
 
 ## 飞行操作
+
+**飞行模型**　进入游戏时，飞机已在空中。辅助操控会限制俯仰和倾斜角度，地形保护会让飞机与地面保持一定距离。放下襟翼后，飞机可以飞得更慢，最高速度也会降低。起落架的收放动画不影响操控。目前不模拟起飞、着陆、坠毁、失速或尾旋。
 
 在**机库 → 涂装工坊**里可以旋转飞机、挑选配色，自定义航空公司和社交账号。每架飞机分别保存自己的涂装。C-17 的降落伞沿用尾翼标识。自定义名称有多个词时，取首尾两词的首字母。单个词或连续中文取前两个字符。
 
@@ -83,7 +101,7 @@ pnpm dev
 
 按 <kbd>K</kbd> 拍照，照片会自动隐藏操作界面。遇到雷暴时，按 <kbd>Shift</kbd> + <kbd>K</kbd> 等待下一道闪电，再按一次即可取消。在**相册**里可以重访机位、下载原片或制作四宫格。按 <kbd>Esc</kbd> 打开**本地存储**，可以查看预计占用、单独清理地图缓存。清除浏览器数据前请先导出照片。
 
-想复现某个镜头，可以从[录制指南](docs/recording.md#camera-plans)中的三个示例开始。示例给出了机型、光线和运镜参数，录制工具会逐帧检查地图是否加载完整。
+想复现某个镜头，可以参考[录制指南](docs/recording.md#camera-plans)中的示例，了解如何设置机型、光线和运镜。录制工具会逐帧检查地图是否加载完整。
 
 ## 参与贡献
 

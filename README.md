@@ -22,18 +22,34 @@
 
 **Tailfin is a WebGPU flight simulator for the browser.** Follow a ridge in the Swiss Alps, circle a hot spring in Yellowstone or watch Manhattan light up at dusk. Explore 322 destinations, change the weather and take photographs from seven camera views.
 
+Tailfin is built for sightseeing and aerial photography, with assisted controls that make it easy to get started. It isn't suitable for flight training.
+
 ## First flight
 
-Use desktop Chrome with WebGPU and hardware acceleration, Node.js 22.22+ or 24, and pnpm 12.21.0. Aircraft and sounds are included. Maps stream over the internet as you fly.
+### AI agent
+
+Paste this into Codex, Claude Code or Cursor.
+
+```text
+Install any missing prerequisites for https://github.com/felixpy/tailfin, run it locally and open the game in Chrome.
+```
+
+### Manual setup
+
+You'll need [Git](https://git-scm.com/install/), [Node.js](https://nodejs.org/en/download) (24 recommended, or 22.22+) and [pnpm](https://pnpm.io/installation). We recommend [fnm](https://github.com/Schniz/fnm) for managing Node.js versions.
+
+Run these commands in Command Prompt on Windows or in a terminal on macOS or Linux.
 
 ```sh
 git clone https://github.com/felixpy/tailfin.git
 cd tailfin
-pnpm install --frozen-lockfile
+pnpm install
 pnpm dev
 ```
 
-Open [localhost:5173](http://localhost:5173/). Autopilot is already flying over the Jungfrau. Press <kbd>2</kbd> to enter the flight deck, drag to look around, then press <kbd>K</kbd> to take your first photograph.
+Leave the terminal running. Open the address it prints (usually [localhost:5173](http://localhost:5173/)) in desktop [Chrome](https://www.google.com/chrome/) with WebGPU and hardware acceleration enabled. Aircraft and sounds are included. Maps stream over the internet as you fly.
+
+Autopilot is already flying over the Jungfrau. Press <kbd>2</kbd> to enter the flight deck, drag to look around, then press <kbd>K</kbd> to take your first photograph.
 
 Press <kbd>Esc</kbd> to open the flight menu. The globe switches between 13 interface languages. In **Graphics**, leave quality on automatic or pick a fixed preset.
 
@@ -50,6 +66,8 @@ With the local server running, select a photograph to fly over **Lofoten**, **Ye
 Choose **Esc → Flyby → Share** to send a friend your view. They can paste the entire message, including `#Tailfin`, into **Flyby → Import**, check the preview and select **Fly here**. [See what travels with a flight](docs/sharing.md).
 
 ## Controls
+
+**Flight model** · You start in the air. Assisted controls limit pitch and bank, and terrain protection keeps you above the ground. Extending the flaps lowers the minimum and maximum speeds. Landing gear animations don't affect handling. Tailfin doesn't simulate takeoffs, landings, crashes, stalls or spins.
 
 In **Aircraft → Livery studio**, rotate the aircraft, choose a paint scheme and edit the airline and social handles. Each aircraft remembers its own finish. On the C-17, the tail emblem also appears on the parachutes. Custom names use the first and last initials, or the first two characters of a single word.
 
