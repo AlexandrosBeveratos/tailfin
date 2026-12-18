@@ -28,7 +28,7 @@ Tailfin is built for sightseeing and aerial photography, with assisted controls 
 
 ### AI agent
 
-Paste this into Codex, Claude Code or Cursor.
+Paste this into Codex, Claude Code, or another AI coding agent.
 
 ```text
 Install any missing prerequisites for https://github.com/felixpy/tailfin, run it locally and open the game in Chrome.
@@ -52,6 +52,8 @@ Leave the terminal running. Open the address it prints (usually [localhost:5173]
 Autopilot is already flying over the Jungfrau. Press <kbd>2</kbd> to enter the flight deck, drag to look around, then press <kbd>K</kbd> to take your first photograph.
 
 Press <kbd>Esc</kbd> to open the flight menu. The globe switches between 13 interface languages. In **Graphics**, leave quality on automatic or pick a fixed preset.
+
+> **Please don’t host Tailfin publicly with the default settings.** Some map data and place searches rely on free public services. Traffic from multiple players can strain providers’ servers and bandwidth, exceed [usage limits](docs/third-party.md) and disrupt service for others.
 
 ## Destinations
 
