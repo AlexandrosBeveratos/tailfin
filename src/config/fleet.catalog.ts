@@ -1,6 +1,7 @@
 import { PISTON_AUDIO, TURBOFAN_AUDIO, type AudioProfile } from './audio-profiles';
 import {
   HEAVY_CAMERA,
+  SUPER_HEAVY_CAMERA,
   LIGHT_CAMERA,
   TRANSPORT_CAMERA,
   resolveCamera,
@@ -9,6 +10,7 @@ import {
 import { AIRCRAFT_NODES } from './cirrus-nodes';
 import {
   HEAVY_CRUISE,
+  SUPER_HEAVY_CRUISE,
   LIGHT_CRUISE,
   TRANSPORT_CRUISE,
   type FlightProfile,
@@ -16,12 +18,15 @@ import {
 import type { LiveryId } from './liveries.catalog';
 import type { CameraMode } from '@/contracts';
 
-export type AircraftActionId = 'airdrop';
+export type AircraftActionId = 'airdrop' | 'launch';
+export type AircraftCommand = AircraftActionId | 'restore';
 
 export interface AircraftDefinition {
   readonly manufacturer: string;
   readonly model: string;
   readonly tag: string;
+  readonly aliases?: readonly string[];
+  readonly category: 'general' | 'airliner' | 'transport';
   readonly family: 'piston' | 'widebody' | 'transport' | null;
   readonly action: AircraftActionId | null;
   readonly span: number;
@@ -47,6 +52,7 @@ export interface AircraftDefinition {
 }
 
 const SR22T = 'aircraft/sr22t';
+const AN225 = 'aircraft/an-225';
 const C17 = 'aircraft/c-17';
 const A350 = 'aircraft/a350-1000';
 const cirrusTexture = <Name extends string>(name: Name) =>
@@ -57,6 +63,8 @@ export const FLEET = {
     manufacturer: 'Cirrus',
     model: 'SR22T G7',
     tag: 'N227SR',
+    aliases: ['西锐', '西銳'],
+    category: 'general',
     family: 'piston',
     action: null,
     span: 11.67,
@@ -85,6 +93,8 @@ export const FLEET = {
     manufacturer: 'Airbus',
     model: 'A350-1000',
     tag: 'N350FX',
+    aliases: ['空客', '空中客车', '空中巴士'],
+    category: 'airliner',
     family: 'widebody',
     action: null,
     span: 64.75,
@@ -131,6 +141,8 @@ export const FLEET = {
     manufacturer: 'Boeing',
     model: 'C-17 Globemaster III',
     tag: '00171',
+    aliases: ['波音', '环球霸王', '環球霸王', '空投物资', '空投物資', '物资空投', '物資空投'],
+    category: 'transport',
     family: 'transport',
     action: 'airdrop',
     span: 51.8,
@@ -191,6 +203,92 @@ export const FLEET = {
         'DeploymentBag',
         'Supplies',
         'DistantSupplies',
+      ],
+    },
+  },
+  'an-225': {
+    manufacturer: 'Antonov',
+    model: 'An-225 Mriya',
+    tag: 'CCCP-82060',
+    aliases: [
+      '安东诺夫',
+      '安東諾夫',
+      '安225',
+      'A225',
+      'Антонов',
+      '安托諾夫',
+      'Ан-225',
+      'Мрія',
+      '梦想',
+      '夢想',
+      'Buran',
+      '暴风雪号',
+      '暴風雪號',
+      'Буран',
+    ],
+    category: 'transport',
+    family: 'transport',
+    action: 'launch',
+    span: 88.4,
+    retractableGear: true,
+    liveries: ['bourget', 'antonov', 'glacier', 'meridian'],
+    art: AN225,
+    motion: SUPER_HEAVY_CRUISE,
+    camera: SUPER_HEAVY_CAMERA,
+    audio: {
+      ...TURBOFAN_AUDIO,
+      turbofans: {
+        stationsM: [-10.82, 10.82, -19.12, 19.12, -26.69, 26.69],
+        blades: 33,
+        gain: 1.09,
+      },
+      cabinCutoffHz: 875,
+    },
+    effects: { shadowHalfExtentM: 55, wingLights: { rightM: 44.072, upM: 0.571, aftM: 6.771 } },
+    assets: {
+      model: AN225 + '/an-225.glb',
+      textures: {},
+      requiredNodes: [
+        'Airframe',
+        'FlightDeck',
+        'Pilot_Eye_Anchor',
+        'ColumnL',
+        'ColumnR',
+        'ThrustLevers',
+        'Rotor_L1',
+        'Rotor_L2',
+        'Rotor_L3',
+        'Rotor_R1',
+        'Rotor_R2',
+        'Rotor_R3',
+        'JetFlapL1',
+        'JetFlapR1',
+        'JetRollL5',
+        'JetRollR5',
+        'JetPitchL1',
+        'JetPitchR1',
+        'JetYawL3',
+        'JetYawR3',
+        'MainGearL',
+        'MainGearR',
+        'NoseGearL',
+        'NoseGearR',
+        'DoorMainLegL',
+        'DoorMainLegR',
+        'DoorNoseFrontL',
+        'DoorNoseFrontR',
+        'DoorNoseLegL',
+        'DoorNoseLegR',
+        'DoorNoseAftL',
+        'DoorNoseAftR',
+        'Buran',
+        'Orbiter101',
+        'ExhaustL',
+        'ExhaustR',
+        'SaddleFrame',
+        'SeatBow',
+        'SeatL',
+        'SeatR',
       ],
     },
   },
