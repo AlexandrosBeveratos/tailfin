@@ -5,6 +5,7 @@ import {
   wrapTileX,
   type GeoTransform,
 } from '../geo-math';
+import { RetryHints, TileRetryCache } from './tile-retry';
 import { mapCache } from '@/platform/storage/tiles';
 import {
   COLOR_CACHE_MAX_ENTRIES,
@@ -18,8 +19,6 @@ import {
 } from '../world-constants';
 
 export type ColorTileImage = ImageBitmap | HTMLCanvasElement;
-
-const MISSING_CACHE_LIMIT = 1_024;
 
 class LruMap<K, V> {
   private readonly map = new Map<K, V>();
@@ -80,14 +79,6 @@ function closeColorTileImage(img: ColorTileImage): void {
   }
 }
 
-function addBoundedKey(set: Set<string>, key: string): void {
-  if (set.size >= MISSING_CACHE_LIMIT) {
-    const oldest = set.values().next().value;
-    if (oldest !== undefined) set.delete(oldest);
-  }
-  set.add(key);
-}
-
 export class RealEarthTileLoader {
   private readonly disposeAbort = new AbortController();
   private epochAbort = new AbortController();
@@ -100,8 +91,8 @@ export class RealEarthTileLoader {
   );
   private readonly fallbackElevations = new WeakSet<Float32Array>();
   private readonly fallbackColorImages = new WeakSet<ColorTileImage>();
-  private readonly missingDemKeys = new Set<string>();
-  private readonly missingColorKeys = new Set<string>();
+  private readonly demRetries = new TileRetryCache();
+  private readonly colorRetries = new TileRetryCache();
   private readonly inFlightDem = new Map<string, Promise<Float32Array | null>>();
   private readonly inFlightColor = new Map<string, Promise<ColorTileImage | null>>();
 
@@ -168,14 +159,10 @@ export class RealEarthTileLoader {
     return this.fallbackColorImages.has(img);
   }
 
-  isDemMissing(z: number, x: number, y: number): boolean {
-    if (!isValidTileY(y, z)) return true;
-    return this.missingDemKeys.has(`${z}/${wrapTileX(x, z)}/${y}`);
-  }
-
-  isColorMissing(z: number, x: number, y: number): boolean {
-    if (!isValidTileY(y, z)) return true;
-    return this.missingColorKeys.has(`${z}/${wrapTileX(x, z)}/${y}`);
+  /** Zero for a first attempt, a monotonic deadline for retries, Infinity while queued. */
+  retryAt(kind: 'dem' | 'color', key: string): number {
+    if (kind === 'dem') return this.inFlightDem.has(key) ? Infinity : this.demRetries.retryAt(key);
+    return this.inFlightColor.has(key) ? Infinity : this.colorRetries.retryAt(key);
   }
 
   getDemCached(z: number, x: number, y: number): Float32Array | undefined {
@@ -257,6 +244,7 @@ export class RealEarthTileLoader {
     url: string,
     timeoutMs: number,
     epochSignal: AbortSignal,
+    hints: RetryHints,
   ): Promise<Blob> {
     const reqAbort = new AbortController();
     const onCancel = () => reqAbort.abort();
@@ -270,6 +258,7 @@ export class RealEarthTileLoader {
         signal: reqAbort.signal,
       });
       if (!response.ok) {
+        hints.observe(response);
         throw new Error(`HTTP ${response.status} for ${url}`);
       }
       const blob = await response.blob();
@@ -309,7 +298,7 @@ export class RealEarthTileLoader {
     const key = `${z}/${wx}/${y}`;
     const cached = this.demCache.get(key);
     if (cached && !(requireReal && this.isFallbackDem(cached))) return Promise.resolve(cached);
-    if (!requireReal && this.missingDemKeys.has(key) && !allowProceduralFallback)
+    if (!allowProceduralFallback && this.demRetries.retryAt(key, requireReal) > performance.now())
       return Promise.resolve(null);
 
     const existing = this.inFlightDem.get(key);
@@ -319,6 +308,7 @@ export class RealEarthTileLoader {
     const epochSignal = this.epochAbort.signal;
 
     const promise = this.schedule(reqEpoch, async () => {
+      const hints = new RetryHints();
       try {
         let blob = await mapCache.getBlob('dem', z, wx, y);
         if (!blob) {
@@ -329,6 +319,7 @@ export class RealEarthTileLoader {
               TERRARIUM_DEM_URL(z, wx, y),
               timeoutMs,
               epochSignal,
+              hints,
             );
           } catch (error) {
             // A transient gateway or CORS failure must not pin an invented
@@ -340,6 +331,7 @@ export class RealEarthTileLoader {
               TERRARIUM_ALT_URL(z, wx, y),
               remaining,
               epochSignal,
+              hints,
             );
           }
           mapCache.putBlob('dem', z, wx, y, blob);
@@ -362,7 +354,7 @@ export class RealEarthTileLoader {
             heights[i] = r * 256.0 + g + b * (1.0 / 256.0) - 32_768.0;
           }
           this.realTilesLoaded++;
-          this.missingDemKeys.delete(key);
+          this.demRetries.delete(key);
           this.demCache.set(key, heights);
           this.invalidateHotDemRegs();
           return heights;
@@ -380,7 +372,7 @@ export class RealEarthTileLoader {
           return fallback;
         }
         if (!allowProceduralFallback) {
-          addBoundedKey(this.missingDemKeys, key);
+          this.demRetries.defer(key, hints, requireReal);
         }
         return null;
       }
@@ -408,7 +400,7 @@ export class RealEarthTileLoader {
     const key = `${z}/${wx}/${y}`;
     const cached = this.colorCache.get(key);
     if (cached && !(requireReal && this.isFallbackColor(cached))) return Promise.resolve(cached);
-    if (!requireReal && this.missingColorKeys.has(key) && !allowProceduralFallback)
+    if (!allowProceduralFallback && this.colorRetries.retryAt(key, requireReal) > performance.now())
       return Promise.resolve(null);
 
     const existing = this.inFlightColor.get(key);
@@ -418,6 +410,7 @@ export class RealEarthTileLoader {
     const epochSignal = this.epochAbort.signal;
 
     const promise = this.schedule(reqEpoch, async () => {
+      const hints = new RetryHints();
       try {
         let blob = await mapCache.getBlob('sat', z, wx, y);
         if (!blob) {
@@ -427,6 +420,7 @@ export class RealEarthTileLoader {
               ESRI_IMAGERY_URL(z, wx, y),
               timeoutMs,
               epochSignal,
+              hints,
             );
           } catch {
             if (this.disposed || reqEpoch !== this.epoch) return null;
@@ -436,6 +430,7 @@ export class RealEarthTileLoader {
                 EOX_FALLBACK_IMAGERY_URL(z, wx, y),
                 timeoutMs,
                 epochSignal,
+                hints,
               );
             } else {
               throw new Error(`Z${z} imagery unavailable`);
@@ -453,14 +448,14 @@ export class RealEarthTileLoader {
           return null;
         }
         this.realTilesLoaded++;
-        this.missingColorKeys.delete(key);
+        this.colorRetries.delete(key);
         this.colorCache.set(key, bitmap);
         return bitmap;
       } catch {
         if (this.disposed || reqEpoch !== this.epoch) return null;
         this.failedTiles++;
         if (!allowProceduralFallback) {
-          addBoundedKey(this.missingColorKeys, key);
+          this.colorRetries.defer(key, hints, requireReal);
           return null;
         }
         if (allowProceduralFallback && z <= 10) {
@@ -490,8 +485,8 @@ export class RealEarthTileLoader {
     this.inFlightColor.clear();
     this.demCache.clear();
     this.colorCache.clear();
-    this.missingDemKeys.clear();
-    this.missingColorKeys.clear();
+    this.demRetries.clear();
+    this.colorRetries.clear();
     this.invalidateHotDemRegs();
     this.demScratchCanvas.width = 1;
     this.demScratchCanvas.height = 1;

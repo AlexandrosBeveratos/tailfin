@@ -403,7 +403,8 @@ export function createAtlasStreamer(init: AtlasStreamerInit): AtlasStreamerHandl
         MID_SNAP_METERS,
         false,
       );
-      if (pumper.stats.detailTilesPending < 6 && pumper.stats.farTilesPending < 8) {
+      // The queue was low before this batch. Repeated detail retries must not starve the horizon.
+      if (pumper.stats.farTilesPending < 8) {
         pumper.pumpCascade(
           farSlot,
           farSlot.targetCenterX,
