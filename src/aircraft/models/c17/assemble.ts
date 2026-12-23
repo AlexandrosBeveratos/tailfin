@@ -1,3 +1,4 @@
+import { cockpitSeat } from '../../cockpit-seat';
 import * as THREE from 'three/webgpu';
 import { deckCoating } from '@/avionics/deck-panels';
 import { createTransportDisplays } from '@/avionics/transport-displays';
@@ -6,7 +7,8 @@ import type { Airframe, AssemblyContext } from '../../runtime';
 import { createAirdrop } from './airdrop';
 import { bundleFabric, compressionPad, holdLining } from './cargo-finishes';
 import { transportRig } from './paint';
-import { glazing, weatherPanels } from './airframe-finishes';
+import { glazing } from '../../glazing';
+import { weatherPanels } from './airframe-finishes';
 
 export async function assemble(context: AssemblyContext<'c-17'>): Promise<Airframe> {
   const { bag, params, card, loadModel } = context;
@@ -132,6 +134,7 @@ export async function assemble(context: AssemblyContext<'c-17'>): Promise<Airfra
   const action = createAirdrop(root, body, template, bag, context);
   return {
     root,
+    seat: cockpitSeat(root, 'globemaster'),
     action,
     exterior: body,
     rig: transportRig(card.tag),

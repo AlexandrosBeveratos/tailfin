@@ -25,7 +25,6 @@ import {
 import { blendWeatherStyleInPlace, createAtmosphereLightingRig } from './atmosphere-rig';
 import {
   createAtmosphereUniforms,
-  DEFAULT_CRUISE_ALT_M,
   EARTH_RADIUS_M,
   moveWeatherFrame,
   WEATHER_WORLD_SPAN,
@@ -34,6 +33,7 @@ import {
   type ExtendedAtmosphereCloudsHandle,
 } from './atmosphere-uniforms';
 import { buildCloudCompositeNode } from './clouds/cloud-composite-shader';
+import { setCloudMotion } from './clouds/cloud-motion';
 import {
   createCloudDetail3DTexture,
   createCloudNoise3DTexture,
@@ -69,7 +69,8 @@ export function createAtmosphereClouds(
   const initRegion: RegionPreset = initialParams.region ?? DEFAULT_FLIGHT_SETTINGS.region;
   const initCamMode: CameraMode = initialParams.cameraMode ?? DEFAULT_FLIGHT_SETTINGS.cameraMode;
   const initSpawn = REGION_SPAWNS[initRegion];
-  const initAltMeters = initialParams.targetAltitudeMeters ?? DEFAULT_CRUISE_ALT_M;
+  const initAltMeters =
+    initialParams.targetAltitudeMeters ?? DEFAULT_FLIGHT_SETTINGS.targetAltitudeMeters;
 
   const noise3DTexture = disposables.track(createCloudNoise3DTexture());
   const detail3DTexture = disposables.track(createCloudDetail3DTexture());
@@ -151,6 +152,7 @@ export function createAtmosphereClouds(
 
   let temporalNode: VolumetricCloudTemporalNode | null = null;
   const cloudHistory = createCloudHistory();
+  let cloudTime = 0;
   let lastCameraMode: CameraMode = initCamMode;
   let lastAircraft: AtmosphereUpdateInput['aircraft'] =
     initialParams.aircraft ?? DEFAULT_FLIGHT_SETTINGS.aircraft;
@@ -185,6 +187,8 @@ export function createAtmosphereClouds(
       span;
     const z = ((DEFAULT_ORIGIN_LAT - lat) * METERS_PER_LAT_DEG) % span;
     uniforms.uWindOffset.value.set(0, 0);
+    cloudTime = 0;
+    setCloudMotion(uniforms, currentStyle, cloudTime);
     moveWeatherFrame(uniforms.uWindOffset.value, x, z);
     heroClearAnchorXZ.set(x + aircraft.x, z + aircraft.z);
     uniforms.uHeroClearPos.value.copy(heroClearAnchorXZ);
@@ -224,10 +228,11 @@ export function createAtmosphereClouds(
 
     return buildCloudCompositeNode({
       u: uniforms,
+      volume,
       lightning,
       windshield: precipitation.windshield,
       sceneColorNode: sceneColorNode as THREE.TextureNode,
-      sceneDepthNode: sceneDepthNode.r,
+      sceneDepthNode,
       resolvedCloudTex: cloudPassNode.getResolvedTextureNode(),
     });
   };
@@ -245,12 +250,13 @@ export function createAtmosphereClouds(
     uniforms.uCamProjInv.value.copy(camera.projectionMatrixInverse);
     uniforms.uCamWorld.value.copy(camera.matrixWorld);
     camera.getWorldPosition(uniforms.uCameraPos.value);
-    const step = cloudHistory.begin(camera);
+    const step = cloudHistory.begin(camera, uniforms.uCloudFlow.value);
     if (!step.valid) temporalNode?.requestHistoryReset();
     uniforms.uPrevViewProj.value.copy(step.previous);
     uniforms.uMotionFactor.value = step.motion;
     uniforms.uTemporalJitter.value = step.sample;
     uniforms.uWindAdvectStep.value.copy(step.wind);
+    uniforms.uCloudFlowStep.value.copy(step.flow);
     volume.update(_renderer);
   };
 
@@ -329,8 +335,13 @@ export function createAtmosphereClouds(
     const stepWindZ = curWindSpeedZ * dt;
     moveWeatherFrame(uniforms.uWindOffset.value, stepWindX, stepWindZ);
     cloudHistory.advect(stepWindX, stepWindZ);
+    cloudTime += dt;
+    if (cloudsActive) setCloudMotion(uniforms, currentStyle, cloudTime);
 
     uniforms.uAircraftFwd.value.set(fwdX, 0, fwdZ);
+    const span = input.aircraft ? FLEET[input.aircraft].camera.formationSpanM : 0;
+    const { x, y, z } = input.aircraftPos;
+    uniforms.uAirframe.value.set(x, y, z, (span * 0.8) ** 2);
     updateWingLights(
       input.aircraft === null ? null : FLEET[input.aircraft].effects.wingLights,
       input,
@@ -452,7 +463,7 @@ export function createAtmosphereClouds(
     applyAerialPerspective,
     sampleCloudShadow,
     sampleCloudReflection: volume.reflection,
-    reflectSky: (at, ray) => volume.reflection(at, ray, evalSkyRadiance(ray, float(0), float(1))),
+    reflectSky: (at, ray) => volume.environment(at, ray, evalSkyRadiance(ray, float(0), float(1))),
     createVolumetricCloudCompositeNode,
     updateCloudPass,
     setCloudBudget(budget) {

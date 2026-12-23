@@ -1,3 +1,5 @@
+import { bindStation } from './stations';
+import { pluginModules } from './plugin-modules';
 import { loadCompressedGLB } from '@engine/three/asset-loader';
 import type { DisposableBag } from '@engine/core/disposable';
 import type * as THREE from 'three/webgpu';
@@ -5,7 +7,7 @@ import { ASSET_BASE } from '@/config/constants';
 import { FLEET } from '@/config/fleet.catalog';
 import type { AircraftId } from '@/contracts';
 import { bindAirbusControls } from './models/a350/animation';
-import { bindTransportControls } from './models/c17/animation';
+import { bindTransportControls } from './transport-controls';
 import { bindCirrusControls } from './models/sr22t/animation';
 import type {
   AircraftRigUpdateInput,
@@ -21,8 +23,13 @@ interface AircraftModule<Id extends AircraftId> {
 
 /** Keep assembly, avionics and texture code out of the startup bundle. */
 export const AIRCRAFT_MODULES: { readonly [Id in AircraftId]: AircraftModule<Id> } = {
+  ...pluginModules,
   'c-17': {
     load: () => import('./models/c17/assemble'),
+    bindControls: bindTransportControls,
+  },
+  'an-225': {
+    load: () => import('./models/an225/assemble'),
     bindControls: bindTransportControls,
   },
   sr22t: {
@@ -62,5 +69,7 @@ export async function loadAirframe<Id extends AircraftId>(
   });
   if ((frame.action?.id ?? null) !== card.action)
     throw new Error(card.model + ' action does not match the fleet catalog');
-  return { id, frame };
+  if (!card.markings && !!card.liveries.length !== !!frame.bindLivery)
+    throw new Error(card.model + ' livery binding does not match the fleet catalog');
+  return { id, frame: bindStation(id, frame, bag, environment.reflectSky) };
 }

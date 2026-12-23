@@ -1,8 +1,18 @@
 import type { CameraMode } from '@/contracts';
 
+export const CHASE_ZOOM = { min: 0.18, max: 4 } as const;
+export const CHASE_PAN_LIMIT = 0.56;
+
 type Offset = readonly [rightM: number, upM: number, aftM: number];
 type WingMount =
-  | { readonly kind: 'wing'; readonly eyeM: Offset; readonly targetM: Offset; readonly fov: number }
+  | {
+      readonly kind: 'wing' | 'portrait';
+      readonly fStop?: number;
+      readonly zoomLiftM?: number;
+      readonly eyeM: Offset;
+      readonly targetM: Offset;
+      readonly fov: number;
+    }
   | {
       readonly kind: 'window';
       readonly eyeM: Offset;
@@ -16,9 +26,20 @@ type WingMount =
 export interface CameraProfile {
   readonly formationSpanM: number;
   readonly exterior: Readonly<
-    Record<'chase' | 'airToAir' | 'valley', { readonly distance: number; readonly lead: number }>
+    Record<
+      'chase' | 'airToAir' | 'valley',
+      {
+        readonly distance: number;
+        readonly lead: number;
+        readonly minAspect?: number;
+        readonly yawOffset?: number;
+        readonly pitchOffset?: number;
+      }
+    >
   >;
   readonly cockpit: {
+    readonly open?: boolean;
+    readonly lookLeanM?: number;
     readonly pitchDeg: number;
     readonly fov: number;
     readonly shadowHalfExtentM: number;
@@ -67,12 +88,28 @@ export const TRANSPORT_CAMERA: CameraProfile = {
   wing: { kind: 'wing', eyeM: [-27.59, -0.99, -3.68], targetM: [-3.75, 0.32, -7.33], fov: 58 },
 };
 
+export const SUPER_HEAVY_CAMERA: CameraProfile = {
+  formationSpanM: 89,
+  exterior: {
+    chase: { distance: 8.24, lead: 4.31, minAspect: 1.1 },
+    airToAir: { distance: 9.58, lead: 6.58, minAspect: 1.46 },
+    valley: { distance: 8.6, lead: 6.12, minAspect: 0.93 },
+  },
+  cockpit: { pitchDeg: -15, fov: 69, shadowHalfExtentM: 2.8, eyeOffsetM: [0, 0, 0] },
+  wing: { kind: 'wing', eyeM: [-45.8, 5.68, 10.54], targetM: [-4.14, 5.72, -7.78], fov: 51 },
+};
+
 export function resolveCamera(profile: CameraProfile, mode: CameraMode): CameraMode {
   if ((mode === 'cockpit' || mode === 'wing') && !profile[mode]) return 'chase';
   return mode;
 }
 
-export function cameraLabel(profile: CameraProfile, mode: CameraMode): CameraMode | 'window' {
+export function cameraLabel(
+  profile: CameraProfile,
+  mode: CameraMode,
+): CameraMode | 'window' | 'saddle' | 'portrait' {
+  if (mode === 'cockpit' && profile.cockpit?.open) return 'saddle';
+  if (mode === 'wing' && profile.wing?.kind === 'portrait') return 'portrait';
   return mode === 'wing' && profile.wing?.kind === 'window'
     ? 'window'
     : resolveCamera(profile, mode);

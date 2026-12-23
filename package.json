@@ -1,17 +1,17 @@
 {
   "name": "tailfin",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "packageManager": "pnpm@12.21.0",
   "license": "MIT",
   "author": "Felix Yang <https://github.com/felixpy>",
-  "homepage": "https://github.com/felixpy/tailfin",
+  "homepage": "https://tailfin.felixpy.com/",
   "repository": {
     "type": "git",
     "url": "https://github.com/felixpy/tailfin.git"
   },
-  "description": "A WebGPU flight simulator for the browser. Explore Earth, change the weather, and share your favorite flights.",
+  "description": "An open-source flight simulator that runs locally in your browser using Three.js and WebGPU. Fly anywhere on Earth and share aerial photos.",
   "engines": {
     "node": ">=22"
   },
@@ -20,6 +20,8 @@
     "hooks:install": "pnpm run prepare",
     "dev": "vite",
     "build": "pnpm run typecheck && vite build",
+    "build:desktop": "pnpm run build && node scripts/build-desktop.mjs",
+    "website:build": "node scripts/build-website.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -36,9 +38,11 @@
     "verify": "node scripts/verify-repo.mjs",
     "check:commit": "commitlint",
     "changelog": "node scripts/changelog.mjs",
+    "release:prepare": "node scripts/prepare-release.mjs",
     "record:showcase": "node scripts/record-showcase.mjs",
-    "check": "pnpm format:check && pnpm lint && pnpm lint:py && pnpm test:coverage && pnpm verify && pnpm build",
+    "check": "pnpm format:check && pnpm lint && pnpm lint:py && pnpm test:coverage && pnpm verify && pnpm build && pnpm website:build",
     "playtest": "node scripts/playtest.mjs",
+    "playtest:clouds": "node scripts/playtest-clouds.mjs",
     "playtest:fleet": "node scripts/fleet-smoke.mjs"
   },
   "lint-staged": {

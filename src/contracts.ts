@@ -1,6 +1,6 @@
+import type { AircraftId, RiderId } from '@/config/fleet.catalog';
 import type { AircraftActionControls, AircraftActionSound } from '@/gameplay/aircraft-action';
-import type { AircraftId } from '@/config/fleet.catalog';
-import type { AircraftFinish } from '@/config/liveries.catalog';
+import type { HangarControls } from '@/aircraft/hangar-controls';
 import type { CloudBudget, QualityMode, QualityStatus } from '@engine/core/flight-quality';
 import type { ThreeWebGPUController } from '@engine/three/ThreeWebGPUViewport';
 import type * as THREE from 'three/webgpu';
@@ -114,6 +114,7 @@ export interface FlightView {
   readonly yaw: number;
   readonly pitch: number;
   readonly zoom: number;
+  readonly pan?: { readonly x: number; readonly y: number };
   readonly target?: SurveyTarget;
 }
 
@@ -143,7 +144,7 @@ export type TurnResponse = 'gentle' | 'standard' | 'quick';
 export interface FlightSettings {
   turnResponse: TurnResponse;
   autoLevel: boolean;
-  handling: 'assisted' | 'realistic';
+  handling: 'assisted' | 'advanced';
   actionCamera: boolean;
   atlasWeather: boolean;
   reduceFlashes: boolean;
@@ -181,7 +182,6 @@ export interface RegionSpawnSpec {
   readonly waypointName: string;
   readonly x: number;
   readonly z: number;
-  /** Right-handed Y-up yaw in radians: 0 = North (-Z), +yaw = West (-X), -yaw = East (+X). */
   readonly yaw: number;
   readonly flaps: number;
 }
@@ -197,6 +197,7 @@ export interface GrandTourWaypoint {
 export interface FlightTelemetry {
   iasKt: number;
   tasKt: number;
+  groundSpeedKt?: number;
   altFt: number;
   aglFt: number;
   vsiFpm: number;
@@ -350,7 +351,6 @@ export interface TerrainWorldUpdateInput {
 
 export interface TerrainWorldHandle {
   readonly terrainGroup: THREE.Group;
-  /** Resolves after the initial base imagery and elevation preload or its timeout. */
   readonly readyPromise: Promise<void>;
   setTerrainVisible(visible: boolean): void;
   setOceanVisible?(visible: boolean): void;
@@ -442,7 +442,6 @@ export interface FlightMetrics {
 
 export interface GearState {
   readonly down: boolean;
-  /** Extension, from retracted (0) to fully deployed (1). */
   readonly position: number;
 }
 
@@ -484,27 +483,19 @@ export interface FlightMapCoverage {
   lights: number;
 }
 
-export type InspectionView = 'overview' | 'profile' | 'tail' | 'above';
-export interface FinishPreview {
-  paint(finish: AircraftFinish): void;
-  pose(view: InspectionView): void;
-  orbit(deltaX: number, deltaY: number): void;
-  zoom(factor: number): void;
-  dispose(): void;
-}
+export type {
+  FinishPreview,
+  InspectionView,
+  HangarControls,
+  RiderSelectionOptions,
+} from '@/aircraft/hangar-controls';
 
-export interface FlightRuntime extends FlightCommands, AircraftActionControls {
+export interface FlightRuntime extends FlightCommands, AircraftActionControls, HangarControls {
+  canWave(): boolean;
+  wave(): boolean;
   startCourse(course: import('@/gameplay/timed-course').TimedCourse): void;
   getActivity(): import('@/gameplay/session').SessionStatus;
   endActivity(): void;
-  getFinish(id: AircraftId): AircraftFinish;
-  applyFinish(id: AircraftId, finish: AircraftFinish): boolean;
-  getAircraftCover(id: AircraftId, signal: AbortSignal): Promise<string | undefined>;
-  inspectAircraft(
-    id: AircraftId,
-    canvas: HTMLCanvasElement,
-    signal: AbortSignal,
-  ): Promise<FinishPreview | undefined>;
   beginCaptureTake(spanMeters: number): Promise<FlightMapCoverage>;
   endCaptureTake(): void;
   prepareCaptureFrame(): Promise<FlightMapCoverage>;
@@ -515,7 +506,8 @@ export interface FlightRuntime extends FlightCommands, AircraftActionControls {
   onLightningFrame(trigger: () => void): () => void;
   capturePhoto(): Promise<Blob>;
   getView(): FlightView;
-  setAircraft(id: AircraftId): Promise<void>;
+  getLivery(id: AircraftId): string | undefined;
+  setLivery(id: AircraftId, livery: string): void;
   readonly controller: ThreeWebGPUController;
   cycleWeather(): void;
   cycleTimeOfDay(): void;
@@ -540,6 +532,7 @@ export type CockpitToastEvent =
 export interface FlightEvents {
   onRadioState?: (status: RadioStatus) => void;
   initialQuality?: QualityMode;
+  initialRider?: RiderId | null;
   onQuality?: (value: QualityStatus) => void;
   onParamsSync?: (patch: Partial<FlightSettings>) => void;
   onTelemetry?: (telemetry: FlightTelemetry) => void;

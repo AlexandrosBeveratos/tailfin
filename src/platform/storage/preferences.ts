@@ -1,3 +1,4 @@
+import { resolveRider } from '@/config/fleet.catalog';
 import { isQualityMode, type QualityMode } from '@engine/core/flight-quality';
 import { DEFAULT_FLIGHT_SETTINGS } from '@/config/constants';
 import type { AircraftId, FlightSettings, TurnResponse } from '@/contracts';
@@ -73,10 +74,14 @@ export const preferences = {
     typeof value === 'boolean' ? value : DEFAULT_FLIGHT_SETTINGS.autoLevel,
   ),
   handling: jsonSlot<FlightSettings['handling']>(settings.handling, (value) =>
-    value === 'assisted' || value === 'realistic' ? value : DEFAULT_FLIGHT_SETTINGS.handling,
+    value === 'assisted' || value === 'advanced' ? value : DEFAULT_FLIGHT_SETTINGS.handling,
   ),
   saved: jsonSlot(settings.saved, placesFrom),
   recent: jsonSlot(settings.recent, (raw) => placesFrom(raw).slice(0, storageCatalog.recentLimit)),
+  rider: (id: AircraftId) =>
+    jsonSlot(settings.rider(id), (value) => ({
+      rider: resolveRider(id, isRecord(value) ? value['rider'] : undefined),
+    })),
   finish: (id: AircraftId) => jsonSlot(settings.finish(id), (raw) => readFinish(id, raw)),
 };
 

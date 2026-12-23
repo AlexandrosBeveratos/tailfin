@@ -1,8 +1,16 @@
 import * as THREE from 'three/webgpu';
 import { createAircraftRig } from '@/aircraft/aircraft-rig';
 import { createCameraRig } from '@/camera/camera-rig';
-import { CAMERA_SHOTS, CRUISE_ALTITUDE_METERS } from '@/config/constants';
-import { DEFAULT_AIRCRAFT, FLEET, supportsCamera } from '@/config/fleet.catalog';
+import { CAMERA_SHOTS } from '@/config/constants';
+import { KT_TO_MPS } from '@/config/units';
+import {
+  DEFAULT_AIRCRAFT,
+  FLEET,
+  flightSystems,
+  supportsCamera,
+  vehicleSpec,
+  ridersEnabled,
+} from '@/config/fleet.catalog';
 import type {
   AircraftId,
   AltitudeState,
@@ -29,15 +37,15 @@ export interface CreateFlightDynamicsOptions {
   isControlled?: () => boolean;
   domElement: HTMLElement;
   isPaused: () => boolean;
-  /** Real-DEM terrain height sampler in meters (y = 0 m sea level). */
   sampleElevation: (x: number, z: number) => number;
-  /** Optional fast regional DEM peak lookup for MSA terrain clearance protection. */
   getMaxElevationNear?: (x: number, z: number, radiusM?: number) => number;
   initialRegion?: RegionPreset;
   initialCameraMode?: CameraMode;
   initialAutopilot?: boolean;
   initialTargetAltM?: number;
   onAircraftAction?: () => void;
+  onWave?: () => void;
+  getActionClimbM?: () => number;
   isActionView?: () => boolean;
   onSelectView?: () => void;
   onActionDrag?: (dx: number, dy: number) => boolean;
@@ -95,7 +103,7 @@ export function createFlightDynamics(
     initialRegion = 'swiss-alps',
     initialCameraMode = 'chase',
     initialAutopilot = true,
-    initialTargetAltM = CRUISE_ALTITUDE_METERS,
+    initialTargetAltM,
     onCameraModeChange,
     onAutopilotChange,
     onFlapsChange,
@@ -107,20 +115,22 @@ export function createFlightDynamics(
     ...(getMaxElevationNear && { getMaxElevationNear }),
     initialRegion,
     initialAutopilot,
-    initialTargetAltM,
+    ...(initialTargetAltM !== undefined && { initialTargetAltM }),
   };
   let aircraft = options.initialAircraft ?? DEFAULT_AIRCRAFT;
   let model = makeModel(FLEET[aircraft].motion, environment);
   let cameraMode: CameraMode = supportsCamera(aircraft, initialCameraMode)
     ? initialCameraMode
     : 'chase';
+  let pitchRateRadS = 0;
   let controlled = true;
   let disposed = false;
-  let gearDown = !FLEET[aircraft].retractableGear;
+  let systems = flightSystems(aircraft);
+  let gearDown = !systems.retractableGear;
   let gearActual = Number(gearDown);
 
   function resetGear(): void {
-    gearDown = !FLEET[aircraft].retractableGear;
+    gearDown = !systems.retractableGear;
     gearActual = Number(gearDown);
   }
 
@@ -152,15 +162,17 @@ export function createFlightDynamics(
     onFlapsChange?.(model.flapsTarget);
   }
 
-  function setRegion(region: RegionPreset): void {
+  function setRegion(region: RegionPreset, altitude: 'selected' | 'cruise' = 'selected'): void {
     const previous = model.telemetry.region;
-    model.setRegion(region);
+    pitchRateRadS = 0;
+    model.setRegion(region, altitude);
     syncRegion();
     if (previous !== region) onRegionChange?.(region);
   }
 
   function teleportToGlobalSpawn(opts: GlobalSpawnOptions): void {
     inputBindings.clear();
+    pitchRateRadS = 0;
     model.spawn({
       altM: opts.altM,
       headingDeg: opts.headingDeg,
@@ -179,7 +191,11 @@ export function createFlightDynamics(
   }
 
   function setCameraMode(mode: CameraMode): void {
-    if (cameraMode === mode || !supportsCamera(aircraft, mode)) return;
+    if (cameraMode === mode) {
+      if (mode === 'chase') cameraRig.centerChase();
+      return;
+    }
+    if (!supportsCamera(aircraft, mode)) return;
     cameraMode = mode;
     cameraRig.onCameraModeChanged(mode, FLEET[aircraft].camera);
     onCameraModeChange?.(mode);
@@ -206,27 +222,32 @@ export function createFlightDynamics(
   function setAutopilot(enabled: boolean): void {
     if (model.autopilot === enabled) return;
     model.setAutopilot(enabled);
-    onAutopilotChange?.(enabled);
+    if (model.autopilot === enabled) onAutopilotChange?.(enabled);
   }
 
   function setFlaps(flaps: number): void {
+    if (!systems.flaps) return;
     const previous = model.flapsTarget;
     model.setFlaps(flaps);
     if (previous !== model.flapsTarget) onFlapsChange?.(model.flapsTarget);
   }
 
   function toggleGear(): void {
-    if (!FLEET[aircraft].retractableGear) return;
+    if (!systems.retractableGear) return;
     gearDown = !gearDown;
   }
 
   function attachAircraft(root: THREE.Object3D, id: AircraftId): void {
-    // Validate the new solver before rebinding the scene, then commit both together.
     const next = aircraft === id ? model : makeModel(FLEET[id].motion, environment, model);
     aircraftRig.attach(root, id);
     if (aircraft !== id) {
+      const previous = model;
       aircraft = id;
+      systems = flightSystems(id);
       model = next;
+      if (previous.autopilot !== next.autopilot) onAutopilotChange?.(next.autopilot);
+      if (previous.flapsTarget !== next.flapsTarget) onFlapsChange?.(next.flapsTarget);
+      pitchRateRadS = 0;
       resetGear();
       inputBindings.clear();
       if (!supportsCamera(id, cameraMode)) setCameraMode('chase');
@@ -240,15 +261,17 @@ export function createFlightDynamics(
     isPaused: options.isPaused,
     isDisposed: () => disposed,
     isControlled,
-    getCameraMode: () => (options.isActionView?.() ? 'chase' : cameraMode),
+    getCameraMode: () => (options.isActionView?.() ? 'action' : cameraMode),
     onSelectCameraMode: selectView,
     onAircraftAction: () => options.onAircraftAction?.(),
+    onWave: () => options.onWave?.(),
     onToggleAutopilot: () => setAutopilot(!model.autopilot),
     onCycleFlaps: () => setFlaps(model.flapsTarget < 0.25 ? 0.5 : model.flapsTarget < 0.75 ? 1 : 0),
     onToggleGear: toggleGear,
-    hasRetractableGear: () => FLEET[aircraft].retractableGear,
+    hasRetractableGear: () => systems.retractableGear,
     onCycleCameraMode: cycleCameraMode,
     onPointerDrag: drag,
+    onPointerPan: cameraRig.panChase,
     onWheelZoom: (deltaY) => {
       if (!options.onActionZoom?.(deltaY)) cameraRig.applyWheelZoom(cameraMode, deltaY);
     },
@@ -260,9 +283,9 @@ export function createFlightDynamics(
     controlled = input.controlled ?? true;
     const piloted = isControlled();
     if (piloted) {
-      setCameraMode(input.cameraMode);
+      if (input.cameraMode !== cameraMode) setCameraMode(input.cameraMode);
       setAutopilot(input.autopilot);
-      model.setFlaps(input.flaps);
+      if (systems.flaps) model.setFlaps(input.flaps);
       if (input.region !== model.telemetry.region) {
         if (model.headingHoldRad !== null) model.telemetry.region = input.region;
         else setRegion(input.region);
@@ -291,16 +314,19 @@ export function createFlightDynamics(
     }
     const previousAutopilot = model.autopilot;
     const previousLoad = model.telemetry.gLoad;
+    const previousPitch = model.pose.pitchRad;
     model.step({
       dt,
       elapsed,
       weather,
       inCloud,
       ...controls,
+      actionClimbM: piloted ? (options.getActionClimbM?.() ?? 0) : 0,
       turnResponse: input.turnResponse,
       autoLevel: input.autoLevel,
-      handling: input.handling,
+      handling: piloted ? input.handling : 'assisted',
     });
+    if (dt > 0) pitchRateRadS = (model.pose.pitchRad - previousPitch) / dt;
     if (piloted && model.autopilot !== previousAutopilot) onAutopilotChange?.(model.autopilot);
     syncAircraftTransform();
     const { rpm, throttle, flaps } = model.telemetry;
@@ -316,6 +342,27 @@ export function createFlightDynamics(
       elevatorDeflection: model.elevator,
       rudderDeflection: model.rudder,
       gearActual,
+      ...((vehicleSpec(aircraft) || ridersEnabled(aircraft)) && {
+        motion: {
+          dt,
+          elapsed,
+          weather,
+          cameraMode,
+          throttle,
+          flapsActual: flaps,
+          gearActual,
+          cycle: model.cycle,
+          gLoad: model.telemetry.gLoad,
+          speedMps: model.telemetry.tasKt * KT_TO_MPS,
+          verticalSpeedMps: model.pose.vy,
+          pitchRad: model.pose.pitchRad,
+          pitchRateRadS,
+          bankRightRad: model.pose.bankRightRad,
+          roll: model.aileron,
+          pitch: model.elevator,
+          yaw: model.rudder,
+        },
+      }),
     });
     if (piloted)
       cameraRig.update({
@@ -329,8 +376,10 @@ export function createFlightDynamics(
         aircraftPosition,
         aircraftQuaternion,
         pilotEyeLocal: aircraftRig.pilotEyeLocal,
+        soloPortrait: aircraftRig.soloPortrait,
         yawRad: model.pose.yawRad,
         pitchRad: model.pose.pitchRad,
+        pitchRateRadS,
         bankRightRad: model.pose.bankRightRad,
         gLoadSmoothed: previousLoad,
         throttle,
@@ -364,9 +413,12 @@ export function createFlightDynamics(
     releaseControls: inputBindings.clear,
     update,
     reset: () => {
-      model.setTargetAltitude(initialTargetAltM);
-      setRegion(initialRegion);
-      setAutopilot(initialAutopilot);
+      setRegion(initialRegion, 'cruise');
+      setAutopilot(
+        aircraft === (options.initialAircraft ?? DEFAULT_AIRCRAFT)
+          ? initialAutopilot
+          : systems.autopilot,
+      );
       setCameraMode(initialCameraMode);
       resetGear();
     },

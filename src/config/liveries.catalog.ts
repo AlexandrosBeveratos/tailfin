@@ -10,6 +10,24 @@ export interface PaintScheme {
 }
 
 export const LIVERIES = {
+  bourget: {
+    name: 'Le Bourget 1989',
+    base: '#e7e6e1',
+    shadow: '#1a2331',
+    stripe: '#8b211d',
+    trim: '#ac2a20',
+    foil: '#c39647',
+    motif: 'ribbon',
+  },
+  antonov: {
+    name: 'Antonov Airlines',
+    base: '#184284',
+    shadow: '#0d2958',
+    stripe: '#245ba1',
+    trim: '#f3bc1d',
+    foil: '#ffe789',
+    motif: 'sweep',
+  },
   ash: {
     name: 'Air Mobility',
     base: '#777f87',
@@ -73,6 +91,9 @@ export interface Insignia {
 export interface AircraftFinish extends Insignia {
   readonly livery: LiveryId;
 }
+
+/** An unmarked preset carries only its vehicle-local ID, never an airline or account. */
+export type VehicleFinish = AircraftFinish | { readonly livery: string };
 
 export const CREATOR: Insignia = {
   airline: { visible: true, text: 'FELIX YANG' },
